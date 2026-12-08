@@ -1,0 +1,2107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>FC 블리츠 - 초차원 5:5 풋살 RPG</title>
+  <!-- 홈 화면 앱(PWA): 아이콘·전체화면·오프라인 -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <meta name="theme-color" content="#0b1222" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FC 블리츠" />
+  <meta name="claude:search" content="모바일 세로 화면용 5:5 풋살 RPG. 매 라운드 우리 공격과 상대 공격이 번갈아 온다. 공격은 드리블·패스·크로스로 후방에서 문전까지 빌드업한 뒤 슛이나 필살기로 득점을 노리고, 수비는 태클·압박·차단·지연 수비로 상대 에이스를 막아 볼을 뺏으면 그 자리에서 역습이 시작된다. 경기 화면 왼쪽 위 현황판에 양 팀 등번호 위치와 볼이 표시되고, 선택한 플레이의 결과는 효과음과 말풍선이 들어간 만화 3컷으로 연출된다. 경기 전 상대 팀 에이스와 수비 핵심을 일러스트와 함께 소개하고, 동네 리그에서 월드컵 결승까지 4단계 스토리와 능력치 강화가 있다. 남색·금색 유니폼의 애니메이션풍 선택형 축구 게임." />
+  <style>
+    /*
+      VOICE  스포츠 애니메이션 필살기 무드, 야간 경기장
+      IDEA   경기 중 전술 보드 + 필살기 컷인
+      PICTURE 통합 시트에서 잘라낸 선수 일러스트와 컷신, 상대는 같은 일러스트를 팀 색으로 재색칠
+      COLOUR 남색 바탕, 금색 강조, 하늘색 보조, 상대는 붉은 계열
+      LAYOUT 모바일 세로 한 열, 480px 폭 고정
+    */
+    :root {
+      color-scheme: dark;
+      --bg-dark: #070b16;
+      --panel-bg: #10182b;
+      --panel-border: #24355b;
+      --accent-blue: #38bdf8;
+      --accent-gold: #facc15;
+      --accent-red: #f43f5e;
+      --accent-emerald: #10b981;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      min-width: 0;
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none; /* 길게 눌러도 복사·저장 메뉴가 안 뜨게 */
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body { overscroll-behavior: none; } /* 당겨서 새로고침·튕김 막기 */
+
+    body {
+      background: radial-gradient(circle at top, #13203c 0%, #050811 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow-x: hidden;
+      touch-action: manipulation;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background: var(--panel-bg);
+      overflow: hidden;
+      position: relative;
+      /* 노치·홈 바 아래로 내용이 숨지 않게 (전체화면 앱) */
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    @media (min-width: 520px) {
+      body { padding: 16px; }
+      #app {
+        min-height: 0;
+        border: 1px solid var(--panel-border);
+        border-radius: 18px;
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75), 0 0 30px rgba(56, 189, 248, 0.15);
+      }
+    }
+
+    /* 상단 헤더 */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: linear-gradient(90deg, #0b1222 0%, #162340 100%);
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #04101f;
+      font-weight: 900;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .top-bar h1 {
+      font-size: 16px;
+      font-weight: 800;
+      background: linear-gradient(90deg, #ffffff, #7dd3fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* 화면 전환 컨테이너 */
+    .screen { display: none; padding: 14px; }
+    .screen.active { display: block; animation: fadeIn 0.3s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 타이틀 & 스쿼드 소개 화면 */
+    .hero-banner {
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.35), rgba(15, 23, 42, 0.9)),
+                  repeating-linear-gradient(-45deg, rgba(56,189,248,0.05) 0px, rgba(56,189,248,0.05) 10px, transparent 10px, transparent 20px);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .hero-banner h2 {
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1.25;
+      margin-bottom: 8px;
+      text-wrap: balance;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.6);
+    }
+
+    .hero-banner p { color: #cbd5e1; font-size: 14px; line-height: 1.55; }
+
+    .hero-banner.rival {
+      background: linear-gradient(135deg, rgba(159, 18, 57, 0.35), rgba(15, 23, 42, 0.92)),
+                  repeating-linear-gradient(45deg, rgba(244,63,94,0.06) 0px, rgba(244,63,94,0.06) 10px, transparent 10px, transparent 20px);
+      border-color: rgba(244, 63, 94, 0.45);
+    }
+
+    .hero-banner.rival h2 { text-shadow: 0 0 18px rgba(244, 63, 94, 0.6); }
+    .vs-line { font-size: 13px; font-weight: 800; color: var(--text-sub); margin-bottom: 4px; }
+
+    .squad-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .player-card {
+      background: #0b1222;
+      border: 1px solid #1e2e52;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .player-card.opp { border-color: #5b1d2e; background: #140c16; }
+    .player-card.opp .pos-tag { background: rgba(190, 18, 60, 0.88); }
+    .player-card.opp .skill-pill { color: #fda4af; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.35); }
+    .opp-line { margin-top: 8px; font-size: 13px; line-height: 1.45; color: #fecdd3; }
+
+    .player-portrait-box {
+      aspect-ratio: 180 / 220;
+      border-radius: 8px;
+      background: #090d16;
+      margin-bottom: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .player-portrait-box canvas { width: 100%; height: 100%; display: block; }
+
+    .pos-tag {
+      position: absolute; top: 6px; left: 6px;
+      font-size: 11px; font-weight: 800;
+      padding: 2px 7px; border-radius: 5px;
+      background: rgba(2, 132, 199, 0.85);
+    }
+
+    .num-tag {
+      position: absolute; top: 4px; right: 8px;
+      font-size: 15px; font-weight: 900;
+      color: var(--accent-gold);
+    }
+
+    .player-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 3px; }
+    .player-spec { font-size: 13px; color: var(--text-sub); margin-bottom: 6px; line-height: 1.35; }
+
+    .skill-pill {
+      display: inline-block;
+      font-size: 13px; font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+
+    /* 공통 메인 버튼 */
+    .btn-primary {
+      width: 100%;
+      min-height: 52px;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #0284c7, #2563eb);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(37, 99, 235, 0.45);
+    }
+
+    .btn-primary:active { filter: brightness(1.15); transform: translateY(1px); }
+    button:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 2px; }
+
+    /* 스토리 대화 화면 */
+    .dialogue-box {
+      background: #0a101f;
+      border: 1px solid #263a66;
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .stage-header-badge {
+      display: inline-block;
+      background: rgba(250, 204, 21, 0.15);
+      color: var(--accent-gold);
+      border: 1px solid rgba(250, 204, 21, 0.4);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .dialogue-stage-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+      background: linear-gradient(135deg, #0f172a, #172554);
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .speaker-portrait {
+      width: 140px;
+      aspect-ratio: 140 / 180;
+      border-radius: 10px;
+      background: #090e1a;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+
+    .speaker-portrait canvas { width: 100%; height: 100%; display: block; }
+    .speaker-name { font-size: 15px; font-weight: 800; color: var(--accent-blue); margin-bottom: 6px; }
+    .dialogue-text { font-size: 16px; line-height: 1.6; color: #f1f5f9; }
+
+    /* 경기 화면 */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      background: #080d1a;
+      border: 1px solid #1e2d4f;
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .team-box { display: flex; flex-direction: column; }
+    .team-box.right { text-align: right; }
+    .team-label { font-size: 11px; color: var(--text-sub); }
+    .team-name { font-size: 14px; font-weight: 800; line-height: 1.25; }
+    .score-center { text-align: center; }
+    .score-digits { font-size: 26px; font-weight: 900; letter-spacing: 2px; color: var(--accent-gold); white-space: nowrap; }
+    .turn-badge { font-size: 11px; color: #7dd3fc; font-weight: 700; white-space: nowrap; }
+
+    /* 컷신 & 상황 스테이지 */
+    .cutscene-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #263d6e;
+      background: #050914;
+      margin-bottom: 10px;
+    }
+
+    #stageCanvas { width: 100%; height: 100%; display: block; }
+
+    /* 현황판: 양 팀 등번호 위치 */
+    .mini-map {
+      position: absolute; top: 6px; left: 6px;
+      width: 42%; height: auto;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    /* 수비 상황은 붉은 톤 */
+    #matchScreen.def .tactical-box { border-left-color: #f43f5e; }
+    #matchScreen.def .tactical-title { color: #fb7185; }
+    #matchScreen.def .active-player-chip { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.45); }
+    #matchScreen.def .btn-action { background: #2a1422; border-color: #7f1d3a; }
+    #matchScreen.def .btn-action span { color: #fda4af; }
+    #matchScreen.def .btn-action:active:not(:disabled) { background: #3f1d2f; border-color: #fb7185; }
+
+    .shake-effect { animation: stageShake 0.45s cubic-bezier(.36,.07,.19,.97) both; }
+
+    @keyframes stageShake {
+      10%, 90% { transform: translate3d(-3px, 1px, 0); }
+      20%, 80% { transform: translate3d(5px, -2px, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 2px, 0); }
+      40%, 60% { transform: translate3d(6px, -1px, 0); }
+    }
+
+    .flash-overlay { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+    .flash-active { animation: flashBurst 0.55s ease-out; }
+    @keyframes flashBurst { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+
+    .cutin-banner {
+      position: absolute;
+      left: 0; right: 0; bottom: 10%;
+      transform: scale(0.8);
+      background: linear-gradient(90deg, transparent, rgba(2, 132, 199, 0.92) 15%, rgba(30, 58, 138, 0.95) 85%, transparent);
+      border-top: 2px solid var(--accent-gold);
+      border-bottom: 2px solid var(--accent-gold);
+      padding: 8px 16px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+
+    .cutin-banner.opp {
+      background: linear-gradient(90deg, transparent, rgba(190, 18, 60, 0.92) 15%, rgba(127, 29, 29, 0.95) 85%, transparent);
+      border-color: #fda4af;
+    }
+
+    .cutin-banner.show { opacity: 1; transform: scale(1); }
+    .cutin-sub { font-size: 11px; font-weight: 800; color: var(--accent-gold); letter-spacing: 1px; }
+    .cutin-banner.opp .cutin-sub { color: #fecdd3; }
+    .cutin-title {
+      font-size: clamp(17px, 5.4vw, 24px);
+      font-weight: 900;
+      line-height: 1.2;
+      text-shadow: 0 0 15px rgba(56, 189, 248, 0.9);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shake-effect, .flash-active, .screen.active { animation: none; }
+    }
+
+    /* 볼 소유자 & 스태미나 */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .active-player-chip {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .stamina-wrap { flex: 1; min-width: 150px; }
+    .stamina-label { display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; margin-bottom: 4px; font-weight: 700; }
+    .stamina-bar-bg { height: 9px; background: #0f172a; border-radius: 999px; overflow: hidden; border: 1px solid #263a66; }
+    .stamina-bar-fill { height: 100%; background: linear-gradient(90deg, #10b981, #38bdf8); width: 100%; transition: width 0.3s ease; }
+
+    .tactical-box {
+      background: #0a1120;
+      border-left: 4px solid var(--accent-blue);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .tactical-title { font-size: 13px; font-weight: 800; color: var(--accent-blue); margin-bottom: 4px; }
+    .tactical-desc { font-size: 14px; line-height: 1.5; color: #f1f5f9; }
+    .tactical-hint { margin-top: 6px; font-size: 13px; color: var(--accent-gold); }
+
+    /* 전술 선택 버튼 */
+    .action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+    .btn-action {
+      background: #14213d;
+      border: 1px solid #2b4275;
+      color: #fff;
+      min-height: 58px;
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .btn-action span { font-size: 12px; font-weight: 600; color: #7dd3fc; }
+    .btn-action:active:not(:disabled) { background: #1e3361; border-color: var(--accent-blue); }
+    .btn-action:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-skill {
+      grid-column: span 2;
+      min-height: 56px;
+      background: linear-gradient(90deg, #b45309, #eab308, #b45309);
+      border: 1px solid #fef08a;
+      color: #090d16;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.35);
+    }
+
+    .btn-skill span { display: block; font-size: 12px; font-weight: 700; opacity: 0.8; }
+    .btn-skill:active:not(:disabled) { filter: brightness(1.1); }
+    .btn-skill:disabled { background: #1e293b; border-color: #334155; color: #64748b; box-shadow: none; cursor: not-allowed; }
+
+    /* 업그레이드 화면 */
+    .upgrade-list { display: grid; gap: 8px; margin: 14px 0; }
+
+    .upgrade-item {
+      background: #0b1222;
+      border: 1px solid #22345c;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-plus {
+      background: var(--accent-emerald);
+      color: #04130d;
+      border: none;
+      border-radius: 8px;
+      min-height: 44px;
+      padding: 0 14px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-plus:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+
+    /* 만화 3컷 결과 연출 (#app 밖에 둬야 화면 전환 transform 영향을 안 받음) */
+    .comic {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px;
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.96), rgba(2, 4, 10, 0.98));
+      cursor: pointer;
+    }
+
+    .comic.show { display: flex; }
+    .comic canvas {
+      width: min(100%, 480px, calc((100vh - 50px) * 0.75));
+      width: min(100%, 480px, calc((100dvh - 50px) * 0.75));
+      aspect-ratio: 3 / 4;
+      height: auto;
+    }
+    .comic-skip { font-size: 13px; color: var(--text-sub); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 상단 바 -->
+    <div class="top-bar">
+      <span class="brand-badge">5v5 FUTSAL</span>
+      <h1>FC 블리츠: 초차원 풋살 전설</h1>
+    </div>
+
+    <!-- 1. 타이틀 & 스쿼드 소개 화면 -->
+    <div id="titleScreen" class="screen active">
+      <div class="hero-banner">
+        <h2>동네 풋살장에서 세계 월드컵 우승까지!</h2>
+        <p>피보 <strong>B.Y</strong>, 스피드 아라 <strong>H.Y</strong>, 빌드업 아라 <strong>KIRA</strong>, 픽소 <strong>J.W</strong>, 골레이로 <strong>JAY</strong>.<br>
+        다섯 명의 한국인 풋살 스쿼드 <strong>「FC 블리츠」</strong>와 함께 후방부터 빌드업해 득점하고, 상대 공격은 태클·압박·차단으로 끊어내 역습하며 세계 정상을 제패하세요!</p>
+      </div>
+
+      <div class="squad-grid" id="squadGrid"></div>
+
+      <!-- 저장된 진행이 있으면 init() 이 보여줌 -->
+      <button class="btn-primary" id="continueBtn" style="display:none; margin-bottom:10px; background:linear-gradient(90deg, #b45309, #eab308); color:#090d16;" onclick="continueGame()"></button>
+      <button class="btn-primary" onclick="startStoryStage(0)">⚽ 1단계: 동네 풋살 리그 출전하기</button>
+    </div>
+
+    <!-- 2. 스토리 대화 화면 -->
+    <div id="storyScreen" class="screen">
+      <div class="dialogue-box">
+        <div class="stage-header-badge" id="storyStageBadge">STAGE 1</div>
+        <div class="dialogue-stage-visual">
+          <div class="speaker-portrait">
+            <canvas id="speakerCanvas" width="280" height="360"></canvas>
+          </div>
+          <div>
+            <div class="speaker-name" id="speakerName">J.W (픽소)</div>
+            <div class="dialogue-text" id="dialogueText">대사 로딩 중...</div>
+          </div>
+        </div>
+        <button class="btn-primary" id="storyNextBtn" onclick="nextDialogue()">다음 대사 ▶</button>
+      </div>
+    </div>
+
+    <!-- 3. 상대 팀 분석 화면 -->
+    <div id="scoutScreen" class="screen">
+      <div class="hero-banner rival">
+        <div class="stage-header-badge" id="scoutStage">상대 분석</div>
+        <div class="vs-line">FC 블리츠 VS</div>
+        <h2 id="scoutTeam">골목대장 유나이티드</h2>
+        <p id="scoutStyle">팀 스타일</p>
+      </div>
+      <div class="squad-grid" id="scoutGrid"></div>
+      <button class="btn-primary" onclick="startMatch()">⚽ 킥오프! 경기 시작하기</button>
+    </div>
+
+    <!-- 4. 경기 진행 화면 -->
+    <div id="matchScreen" class="screen">
+      <div class="scoreboard">
+        <div class="team-box">
+          <span class="team-label">우리 팀 (한국)</span>
+          <span class="team-name" style="color:#38bdf8;">FC 블리츠</span>
+        </div>
+        <div class="score-center">
+          <div class="turn-badge" id="matchPhaseLabel">1단계 · 전반 1번째 공격</div>
+          <div class="score-digits" id="scoreDisplay">0 : 0</div>
+        </div>
+        <div class="team-box right">
+          <span class="team-label">상대 팀</span>
+          <span class="team-name" id="opponentName" style="color:#fb7185;">골목대장 유나이티드</span>
+        </div>
+      </div>
+
+      <!-- 컷신 스테이지 (캔버스는 논리 640x360, 실제 2배 해상도) + 왼쪽 위 현황판 -->
+      <div class="cutscene-stage" id="cutsceneStage">
+        <canvas id="stageCanvas" width="1280" height="720"></canvas>
+        <canvas class="mini-map" id="miniMap" width="400" height="240" aria-label="양 팀 선수 위치 현황판"></canvas>
+        <div class="flash-overlay" id="flashOverlay"></div>
+        <div class="cutin-banner" id="cutinBanner">
+          <div class="cutin-sub" id="cutinSub">SPECIAL HISSATSU</div>
+          <div class="cutin-title" id="cutinTitle">메테오 임팩트 슛!</div>
+        </div>
+      </div>
+
+      <!-- 볼 소유자 & 스태미나 -->
+      <div class="status-strip">
+        <div class="active-player-chip" id="activePlayerChip">⚡ 볼 소유: <strong>B.Y</strong> (피보 #9)</div>
+        <div class="stamina-wrap">
+          <div class="stamina-label">
+            <span>필살기 게이지 / 스태미나</span>
+            <span id="staminaText">100 / 100</span>
+          </div>
+          <div class="stamina-bar-bg"><div class="stamina-bar-fill" id="staminaFill"></div></div>
+        </div>
+      </div>
+
+      <!-- 전술 상황 설명 -->
+      <div class="tactical-box">
+        <div class="tactical-title" id="situationTitle">📍 현재 경기 상황</div>
+        <div class="tactical-desc" id="situationDesc">상황을 불러오는 중...</div>
+        <div class="tactical-hint" id="situationHint">💡 전술 힌트</div>
+      </div>
+
+      <!-- 선택 버튼: 공격(드리블·패스·크로스·슛) / 수비(태클·압박·차단·지연), 아래 작은 글씨는 결과 예고 -->
+      <div class="action-grid" id="actionGrid">
+        <button class="btn-action" onclick="handleChoice(this.dataset.act)"></button>
+        <button class="btn-action" onclick="handleChoice(this.dataset.act)"></button>
+        <button class="btn-action" onclick="handleChoice(this.dataset.act)"></button>
+        <button class="btn-action" onclick="handleChoice(this.dataset.act)"></button>
+        <button class="btn-skill" id="skillBtn" onclick="handleChoice('skill')">⚡ 필살기</button>
+      </div>
+    </div>
+
+    <!-- 5. 승리 & 스탯 업그레이드 화면 -->
+    <div id="upgradeScreen" class="screen">
+      <div class="hero-banner">
+        <h2 id="resultBannerTitle">🎉 경기 승리!</h2>
+        <p id="resultBannerDesc">획득한 훈련 포인트로 FC 블리츠의 전술 능력을 강화하세요.</p>
+      </div>
+
+      <div style="text-align:center; font-weight:800; color:var(--accent-gold);">
+        남은 훈련 포인트: <span id="pointsLeft">3</span> PT
+      </div>
+
+      <div class="upgrade-list" id="upgradeList"></div>
+
+      <button class="btn-primary" id="nextStageBtn">다음 스테이지로 이동 ▶</button>
+    </div>
+  </div>
+
+  <!-- 만화 3컷 결과 연출 (탭하면 넘김) -->
+  <div class="comic" id="comic">
+    <canvas id="comicCanvas" width="960" height="1280"></canvas>
+    <div class="comic-skip">화면을 탭하면 넘어갑니다</div>
+  </div>
+
+  <!-- 통합 시트 이미지(base64). 없으면 sheet.webp 를 직접 읽음 -->
+  <script src="sheet.js"></script>
+  <script>
+    // ==========================================
+    // 1. 5인 스쿼드 데이터
+    //    crop 값은 시트(1125x750) 기준 비율 (x, y, w, h)
+    // ==========================================
+    const SQUAD = {
+      BY: {
+        id: 'BY', name: 'B.Y', number: 9,
+        role: '피보 (스트라이커)',
+        spec: '178cm · 하얀 피부 · 슬림 탄탄 잔근육 · 왼발잡이',
+        skillName: '메테오 임팩트 슛',
+        stat: 'shoot', // 필살기 성공률에 쓰이는 능력치
+        move: 'shoot', goalLine: '내 왼발이 답이다!', // move = 만화 연출에서 필살기 동작
+        defSkill: '메테오 프레스', defLine: '앞에서부터 막는다!', // 수비 상황 필살기·볼 탈취 대사
+        color: '#f97316', auraColor: '#38bdf8',
+        portraitCrop: { x: 0.050, y: 0.0, w: 0.195, h: 0.495 },
+        cutinCrop:    { x: 0.000, y: 0.503, w: 0.242, h: 0.242 }
+      },
+      HY: {
+        id: 'HY', name: 'H.Y', number: 11,
+        role: '아라 (스피드 윙어)',
+        spec: '182cm · 살짝 까무잡잡한 피부 · 날렵한 체형 · 오른발잡이',
+        skillName: '라이트닝 팬텀 돌파',
+        stat: 'dribble',
+        move: 'dribble', goalLine: '번개보다 빠르게!',
+        defSkill: '라이트닝 리커버리', defLine: '내 스피드에선 못 도망쳐!',
+        color: '#facc15', auraColor: '#fde047',
+        portraitCrop: { x: 0.232, y: 0.0, w: 0.178, h: 0.495 },
+        cutinCrop:    { x: 0.250, y: 0.503, w: 0.245, h: 0.242 }
+      },
+      KIRA: {
+        id: 'KIRA', name: 'KIRA', number: 10,
+        role: '아라 (빌드업 윙어)',
+        spec: '177cm · 균형 잡힌 민첩 체형 · 은청색 헤어 · 패스 마스터',
+        skillName: '크로노 빌드업 콤비네이션',
+        stat: 'pass',
+        move: 'pass', goalLine: '전부 계산대로야.',
+        defSkill: '크로노 인터셉트', defLine: '그 패스, 읽었어.',
+        color: '#818cf8', auraColor: '#a5b4fc',
+        portraitCrop: { x: 0.826, y: 0.0, w: 0.170, h: 0.495 },
+        cutinCrop: null // 시트에 KIRA 컷인이 없어 스탠딩 일러스트로 연출
+      },
+      JW: {
+        id: 'JW', name: 'J.W', number: 8,
+        role: '픽소 (수비 & 빌드업)',
+        spec: '182cm · 통통하고 단단한 체형 · 롱패스 & 경기 조율',
+        skillName: '아크틱 롱패스',
+        stat: 'pass',
+        move: 'pass', goalLine: '롱패스만 있는 줄 알았지?',
+        defSkill: '아크틱 월 태클', defLine: '여긴 내 구역이야!',
+        color: '#10b981', auraColor: '#34d399',
+        portraitCrop: { x: 0.418, y: 0.0, w: 0.200, h: 0.495 },
+        cutinCrop:    { x: 0.503, y: 0.503, w: 0.245, h: 0.242 }
+      },
+      JAY: {
+        id: 'JAY', name: 'JAY', number: 1,
+        role: '골레이로 (골키퍼)',
+        spec: '189cm · 긴 팔다리 탄탄한 체형 · 반사신경 & 롱스로',
+        skillName: '이글 아이 세이브 & 롱스로',
+        stat: 'cross',
+        move: 'cross', goalLine: '골레이로도 골 넣는다고!',
+        defSkill: '이글 아이 세이브', defLine: '이글 아이는 못 속여!',
+        color: '#a855f7', auraColor: '#c084fc',
+        portraitCrop: { x: 0.627, y: 0.0, w: 0.195, h: 0.495 },
+        cutinCrop:    { x: 0.757, y: 0.503, w: 0.243, h: 0.242 }
+      }
+    };
+
+    // 상황별 배경 (시트 하단 3컷)
+    const BG_CROPS = {
+      duel: { x: 0.000, y: 0.755, w: 0.300, h: 0.245 },
+      wing: { x: 0.330, y: 0.755, w: 0.305, h: 0.245 },
+      goal: { x: 0.668, y: 0.755, w: 0.332, h: 0.245 }
+    };
+    const FULL = { x: 0, y: 0, w: 1, h: 1 };
+
+    // ==========================================
+    // 2. 4단계 대회 스토리 & 상대 팀
+    //    상대 선수 body = 재색칠에 쓰는 우리 선수 일러스트 (등번호도 그 일러스트를 따름)
+    //    players[0] = 에이스(상대 공격의 주인공), players[1] = 수비 핵심(문전·슈팅 차단, 상대 빌드업 시작)
+    // ==========================================
+    const STAGES = [
+      {
+        stageNum: 1,
+        title: '1단계: 동네 풋살 리그',
+        difficulty: 1.0,
+        team: {
+          name: '골목대장 유나이티드',
+          kit: '#ea580c', trim: '#1c1917', aura: '#ef4444',
+          style: '동네 풋살장의 터줏대감들. 거친 몸싸움으로 볼을 뺏은 뒤 발 빠른 윙어의 한 방 역습을 노립니다.',
+          players: [
+            { name: '오재석', number: 11, body: 'HY', role: '아라 (돌격대장)',
+              spec: '174cm · 골목길에서 단련된 순간 스피드 · 역습 전문',
+              skillName: '골목길 대시', line: '내 발보다 빠른 놈은 이 동네에 없어!', cut: '느려 터졌군!', goal: '이 동네 최고 스피드는 나야!' },
+            { name: '마동철', number: 8, body: 'JW', role: '픽소 (주장)',
+              spec: '185cm · 풋살장 10년 차 · 어깨싸움 무패',
+              skillName: '불도저 숄더 차지', line: '여긴 우리 구역이야. 신입은 벤치에서 구경이나 해.', cut: '여긴 못 지나간다!' }
+          ]
+        },
+        preDialogues: [
+          { speaker: 'JW', text: '다들 긴장 풀어. 내 롱패스로 빌드업을 시작할 테니 H.Y랑 KIRA가 양쪽 측면에서 흔들어줘.' },
+          { speaker: 'KIRA', text: '좋아, 내가 템포를 조절하면서 빈 공간을 열게. H.Y, 반대편 침투 타이밍 맞춰!' },
+          { speaker: 'BY', text: '알겠어! 마지막 마무리는 내 왼발에 맡겨. 첫 우승부터 깔끔하게 따내자!' }
+        ],
+        postWinDialogues: [
+          { speaker: 'HY', text: '좋았어! 첫 우승이다! 내 스피드 돌파가 완벽히 통했어!' },
+          { speaker: 'JAY', text: '모두 수고했어. 이제 진짜 큰 무대인 지역 대표 선발전으로 나가보자!' }
+        ]
+      },
+      {
+        stageNum: 2,
+        title: '2단계: 지역 대표 선발전',
+        difficulty: 1.25,
+        team: {
+          name: '스틸 월 FC',
+          kit: '#475569', trim: '#fbbf24', aura: '#38bdf8',
+          style: '전원 수비 후 역습. 좁은 압박 간격과 철벽 골레이로로 7경기 연속 무실점을 기록 중입니다.',
+          players: [
+            { name: '서도진', number: 10, body: 'KIRA', role: '아라 (역습 사령관)',
+              spec: '179cm · 차가운 은발 · 한 번의 패스로 역습 완성',
+              skillName: '카운터 스팅어', line: '너희가 공격할수록 뒷공간은 넓어지지.', cut: '네 수는 다 보여.', goal: '뒷공간 잘 먹었다.' },
+            { name: '강철민', number: 1, body: 'JAY', role: '골레이로 (철벽 수문장)',
+              spec: '191cm · 7경기 무실점 · 냉정한 판단력',
+              skillName: '아이언 월 세이브', line: '내 골문은 강철로 만들어졌다. 한 골도 허락하지 않아.', cut: '강철의 벽이다!' }
+          ]
+        },
+        preDialogues: [
+          { speaker: 'KIRA', text: '상대 스틸 월 FC는 전원 수비 후 역습을 노리는 팀이야. 압박 간격이 좁아.' },
+          { speaker: 'JW', text: '무리한 돌파보다 나랑 KIRA의 빠른 원터치 빌드업과 롱패스로 수비벽을 흔들어야 해.' },
+          { speaker: 'JAY', text: '뒤는 내가 지킨다. 역습이 와도 내가 막아낼 테니 마음 놓고 공격해!' }
+        ],
+        postWinDialogues: [
+          { speaker: 'BY', text: '강철 수비벽을 뚫었다! 전국 대회에서도 우리 팀워크는 절대 지지 않아.' },
+          { speaker: 'JW', text: '완벽한 호흡이었어. 다음은 전국 강호들이 모이는 선수권 대회다!' }
+        ]
+      },
+      {
+        stageNum: 3,
+        title: '3단계: 전국 풋살 선수권 대회',
+        difficulty: 1.45,
+        team: {
+          name: '템페스트 아카데미',
+          kit: '#9f1239', trim: '#f8fafc', aura: '#fbbf24',
+          style: '전국 최강 엘리트 아카데미. 데이터 분석으로 패턴을 읽고, 폭풍 같은 공격 속도로 몰아칩니다.',
+          players: [
+            { name: '류태풍', number: 9, body: 'BY', role: '피보 (에이스 스트라이커)',
+              spec: '180cm · 아카데미 득점왕 · 양발잡이',
+              skillName: '사이클론 발리', line: '동네 출신이 여기까지 온 건 칭찬해 주지. 하지만 여기까지야.', cut: '엘리트를 얕보지 마!', goal: '이게 엘리트의 클래스다!' },
+            { name: '한서준', number: 8, body: 'JW', role: '픽소 (전술 브레인)',
+              spec: '183cm · 데이터 분석형 수비수 · 패스 길 차단',
+              skillName: '템페스트 프레싱 넷', line: '너희 빌드업 패턴은 이미 다 분석했다.', cut: '예측 범위 안이야.' }
+          ]
+        },
+        preDialogues: [
+          { speaker: 'HY', text: '전국 대회 엘리트 팀이라니 가슴이 뛰는데? 스피드 싸움이라면 나도 절대 안 밀려!' },
+          { speaker: 'JW', text: '상대 공격 속도가 빨라. 스태미나 안배를 잘하면서 결정적인 순간에 필살기를 아끼지 말자.' },
+          { speaker: 'BY', text: '한 방이면 충분해. 찬스가 오면 골망을 찢어버리겠어!' }
+        ],
+        postWinDialogues: [
+          { speaker: 'JAY', text: '이겼다...! 해냈어! 이제 남은 건 세계 무대뿐이야!' },
+          { speaker: 'KIRA', text: '우리가 세계 풋살 월드컵 결승에 올라가다니... 꿈이 아니야!' }
+        ]
+      },
+      {
+        stageNum: 4,
+        title: '4단계: 세계 풋살 월드컵 결승',
+        difficulty: 1.65,
+        team: {
+          name: '브라질 레전드 셀레상',
+          kit: '#facc15', trim: '#15803d', aura: '#22c55e',
+          style: '세계 챔피언. 징가 리듬의 개인기와 세계 최고 골레이로가 공수 양면에서 빈틈을 주지 않습니다.',
+          players: [
+            { name: '하파엘 산토스', number: 10, body: 'KIRA', role: '아라 (판타지스타)',
+              spec: '176cm · 징가 리듬의 마법사 · 대회 최우수 선수',
+              skillName: '징가 일루전', line: '풋살은 춤이야. 리듬을 못 타면 따라올 수 없어.', cut: '리듬이 너무 단순해!', goal: '이것이 징가의 리듬이다!' },
+            { name: '이아고 브랑쿠', number: 1, body: 'JAY', role: '골레이로 (세계 최고 수문장)',
+              spec: '193cm · 월드컵 최다 선방 · 한 손 캐칭',
+              skillName: '아마존 그레이트 월', line: '세계 무대의 골문은 그렇게 쉽게 열리지 않아.', cut: '세계의 벽은 높다고!' }
+          ]
+        },
+        preDialogues: [
+          { speaker: 'BY', text: '동네 작은 풋살장에서 시작해서 여기까지 왔어. 후회 없이 전부 쏟아붓자!' },
+          { speaker: 'HY', text: '세계 챔피언 상대로 내 팬텀 돌파가 어디까지 통하는지 보여주겠어!' },
+          { speaker: 'JW', text: '다섯 명이 하나가 되면 못 이길 상대는 없어. FC 블리츠, 세계 정상으로 가자!' }
+        ],
+        postWinDialogues: [
+          { speaker: 'JAY', text: '막아냈다!! 종료 휘슬이 울렸어! 우리가 세계 챔피언이야!!' },
+          { speaker: 'JW', text: '다섯 명이 하나였기에 가능했던 기적 같은 우승이야. 최고다, FC 블리츠!' }
+        ]
+      }
+    ];
+
+    // ==========================================
+    // 3. 빌드업 상황 그래프
+    //    zone: 0 후방 · 1 중원 · 2 측면 · 3 문전
+    //    next: 그 행동이 성공했을 때 이어지는 상황 id, 'shot' 이면 슈팅(성공 = 득점)
+    // ==========================================
+    const SCENARIOS = {
+      jw_build: {
+        actor: 'JW', zone: 0, bgType: 'duel',
+        title: '후방 빌드업 전개',
+        desc: '상대 전방 압박이 들어오는 가운데, 오른쪽 측면에 H.Y가 스프린트 준비를 마쳤고 중앙에는 KIRA가 패스 각도를 열고 있습니다.',
+        hint: '짧은 패스로 KIRA를 거치는 게 안전합니다. 필살기 아크틱 롱패스는 단숨에 B.Y 발밑까지!',
+        best: ['pass', 'skill'], good: ['cross', 'dribble'],
+        next: { dribble: 'kira_link', pass: 'kira_link', cross: 'hy_wing', shoot: 'shot', skill: 'by_box' }
+      },
+      jay_counter: {
+        actor: 'JAY', zone: 0, bgType: 'goal',
+        title: '선방 직후 역습 시발점',
+        desc: '상대의 기습 슈팅을 JAY가 잡아냈습니다! 상대 수비가 아직 올라와 있어 전방이 텅 비어 있습니다.',
+        hint: '빠르게 던져 역습하세요. 필살기 롱스로는 B.Y에게 곧장 연결됩니다.',
+        best: ['skill', 'pass', 'cross'], good: ['dribble'],
+        next: { dribble: 'jw_build', pass: 'kira_link', cross: 'hy_wing', shoot: 'shot', skill: 'by_box' }
+      },
+      kira_link: {
+        actor: 'KIRA', zone: 1, bgType: 'wing',
+        title: '중원 원터치 연계',
+        desc: '상대 수비 2명이 KIRA를 에워싸려 합니다. 오른쪽에서 H.Y가 달려 나가고, B.Y가 수비 뒷공간으로 침투하고 있습니다!',
+        hint: '침투 패스로 B.Y에게, 혹은 측면의 H.Y를 활용하세요. 필살기는 수비진을 무너뜨리고 1:1 찬스를 만듭니다.',
+        best: ['pass', 'skill'], good: ['cross', 'dribble'],
+        next: { dribble: 'hy_wing', pass: 'by_box', cross: 'hy_wing', shoot: 'shot', skill: 'by_1v1' }
+      },
+      hy_wing: {
+        actor: 'HY', zone: 2, bgType: 'wing',
+        title: '우측 측면 1:1 돌파 찬스',
+        desc: '오른쪽 사이드라인을 따라 치고 나가는 H.Y! 앞에 상대 수비수 1명이 가로막고 있고, 골문 앞에서는 B.Y가 손을 들어 크로스를 요구합니다.',
+        hint: '드리블로 박스 안까지, 또는 크로스로 B.Y에게! 필살기 라이트닝 팬텀 돌파는 그대로 슈팅까지 이어집니다.',
+        best: ['dribble', 'cross', 'skill'], good: ['pass'],
+        next: { dribble: 'hy_cutin', pass: 'kira_link', cross: 'by_box', shoot: 'shot', skill: 'shot' }
+      },
+      hy_cutin: {
+        actor: 'HY', zone: 3, bgType: 'goal',
+        title: '박스 안 침투',
+        desc: 'H.Y가 수비수를 제치고 박스 오른쪽을 파고듭니다! 골키퍼가 각을 좁히러 나오고, 반대편의 B.Y가 완전히 비어 있습니다.',
+        hint: '직접 슈팅하거나, 컷백 패스로 B.Y에게 1:1 찬스를 만들어 주세요.',
+        best: ['shoot', 'pass', 'skill'], good: ['dribble', 'cross'],
+        next: { dribble: 'shot', pass: 'by_1v1', cross: 'by_box', shoot: 'shot', skill: 'shot' }
+      },
+      by_box: {
+        actor: 'BY', zone: 3, bgType: 'goal',
+        title: '페널티 박스 정면 결정적 찬스!',
+        desc: '골문 바로 앞! B.Y가 수비수를 등지고 돌아서며 왼발 슈팅 각도를 확보했습니다. 골키퍼가 몸을 낮춰 대비하고 있습니다!',
+        hint: '강력한 슛 또는 필살기 메테오 임팩트 슛! 드리블로 수비를 벗겨내면 골키퍼와 1:1이 됩니다.',
+        best: ['shoot', 'skill'], good: ['dribble', 'pass'],
+        next: { dribble: 'by_1v1', pass: 'hy_cutin', cross: 'kira_link', shoot: 'shot', skill: 'shot' }
+      },
+      by_1v1: {
+        actor: 'BY', zone: 3, bgType: 'goal', bonus: 0.1,
+        title: '골키퍼와 1:1 단독 찬스!',
+        desc: '수비 라인을 완전히 무너뜨렸습니다! B.Y 앞에는 골키퍼 한 명뿐. 결정만 하면 됩니다!',
+        hint: '침착하게 슛, 혹은 골키퍼까지 제치는 드리블! 놓치면 역습을 맞습니다.',
+        best: ['shoot', 'dribble', 'skill'], good: ['pass'],
+        next: { dribble: 'shot', pass: 'hy_cutin', cross: 'hy_cutin', shoot: 'shot', skill: 'shot' }
+      },
+
+      // ---- 수비 상황 (def): 상대가 우리 골문으로 전진 ----
+      //   actor = 막는 우리 선수, carrier = 볼 가진 상대 (team.players 순번), zone = 상대 기준 진행도
+      //   성공(볼 탈취) → win 의 공격 상황으로 역습, 실패 → next 의 수비 상황 ('goal' 이면 실점)
+      //   threat = 상대가 노리는 플레이 (만화 연출용), {ace}·{wall} 은 상대 선수 이름으로 바뀜
+      d_build: {
+        def: true, actor: 'BY', carrier: 1, zone: 0, bgType: 'duel', threat: 'pass', win: 'by_box', tag: '상대 진영', bonus: -0.08,
+        title: '상대 빌드업 · 전방 압박',
+        desc: '{wall}이(가) 후방에서 볼을 돌리며 공격을 시작합니다. 최전방의 B.Y가 패스 길을 노리고, 중원에서는 {ace}이(가) 볼을 기다립니다.',
+        hint: '압박이나 차단으로 패스 실수를 노리세요. 여기서 뺏으면 B.Y가 곧장 골문 앞 찬스! 태클이 뚫리면 측면까지 한 번에 밀립니다.',
+        best: ['press', 'block'], good: ['contain'],
+        next: { tackle: 'd_wing', press: 'd_mid', block: 'd_mid', contain: 'd_mid', skill: 'd_mid' }
+      },
+      d_mid: {
+        def: true, actor: 'KIRA', carrier: 0, zone: 1, bgType: 'wing', threat: 'pass', win: 'kira_link', tag: '중원',
+        title: '중원 공방 · 침투 패스 저지',
+        desc: '{ace}이(가) 중원에서 고개를 들고 침투 패스 길을 찾고 있습니다. KIRA가 가장 가까이 붙어 있습니다.',
+        hint: '패스 길을 차단하면 KIRA가 바로 역습을 지휘합니다. 태클이 뚫리면 문전까지 밀리니 주의!',
+        best: ['block', 'press'], good: ['contain'],
+        next: { tackle: 'd_box', press: 'd_wing', block: 'd_wing', contain: 'd_wing', skill: 'd_wing' }
+      },
+      d_wing: {
+        def: true, actor: 'HY', carrier: 0, zone: 2, bgType: 'wing', threat: 'cross', win: 'hy_wing', tag: '측면',
+        title: '측면 돌파 저지 · H.Y 복귀 수비',
+        desc: '{ace}이(가) 측면을 타고 질주합니다! 전력으로 복귀한 H.Y가 앞을 막아섰고, 문전에는 크로스를 노리는 상대가 들어옵니다.',
+        hint: '태클로 뺏으면 H.Y가 그대로 역습! 하지만 뚫리면 골키퍼와 1:1입니다. 다른 수비가 뚫리면 크로스 슈팅이 날아옵니다.',
+        best: ['tackle'], good: ['contain', 'block'],
+        next: { tackle: 'd_1v1', press: 'd_shot', block: 'd_shot', contain: 'd_shot', skill: 'd_shot' }
+      },
+      d_box: {
+        def: true, actor: 'JW', carrier: 0, zone: 3, bgType: 'goal', threat: 'dribble', win: 'jw_build', tag: '문전',
+        title: '문전 위기 · 최후의 수비 J.W',
+        desc: '{ace}이(가) 박스 앞까지 파고들었습니다! 마지막 수비수 J.W가 슈팅 각도를 막아서고 있습니다.',
+        hint: '슈팅 각을 차단하거나 지연 수비로 JAY와 협력하세요. 태클이 뚫리면 그대로 실점입니다!',
+        best: ['block', 'tackle'], good: ['contain'],
+        next: { tackle: 'goal', press: 'd_shot', block: 'd_shot', contain: 'd_shot', skill: 'd_shot' }
+      },
+      d_shot: {
+        def: true, actor: 'JAY', carrier: 0, zone: 3, bgType: 'goal', threat: 'shoot', win: 'jay_counter', tag: '슈팅 위기', keeper: true,
+        labels: { tackle: '뛰쳐나가기', press: '각 좁히기', block: '몸 날려 선방', contain: '끝까지 버티기' },
+        title: '슈팅 위기 · 골레이로 JAY',
+        desc: '{ace}이(가) 슈팅 자세를 잡았습니다! 골레이로 JAY가 몸을 낮추고 공을 노려봅니다.',
+        hint: '각을 좁히거나 몸을 날려 막으세요. 막아내면 JAY의 롱스로 역습이 시작됩니다!',
+        best: ['block', 'press'], good: ['contain'],
+        next: { tackle: 'goal', press: 'goal', block: 'goal', contain: 'goal', skill: 'goal' }
+      },
+      d_1v1: {
+        def: true, actor: 'JAY', carrier: 0, zone: 3, bgType: 'goal', threat: 'shoot', win: 'jay_counter', tag: '1:1 위기', keeper: true, bonus: -0.1,
+        labels: { tackle: '뛰쳐나가기', press: '각 좁히기', block: '몸 날려 선방', contain: '끝까지 버티기' },
+        title: '골키퍼 1:1 절체절명!',
+        desc: '수비 라인이 뚫렸습니다! {ace}이(가) 골레이로 JAY와 단둘이 마주했습니다.',
+        hint: '먼저 뛰쳐나가 덮치거나 각을 좁히세요. 막지 못하면 실점입니다!',
+        best: ['tackle', 'press'], good: ['block'],
+        next: { tackle: 'goal', press: 'goal', block: 'goal', contain: 'goal', skill: 'goal' }
+      }
+    };
+
+    const ZONE_NAMES = ['후방', '중원', '측면', '문전'];
+    const DEF_ZONE = ['상대 진영', '중원', '측면', '우리 문전'];
+    const SHOT_RANGE = [0.2, 0.5, 0.75, 1]; // 구역별 슈팅 성공률 배수 (멀수록 낮음)
+    const COUNTER_START = ['d_box', 'd_wing', 'd_mid', 'd_build']; // 공격하다 볼을 잃은 구역 → 상대 역습 시작점 (우리 골문 가까울수록 위험)
+    const ACTS = {
+      attack: [['dribble', '드리블'], ['pass', '패스'], ['cross', '크로스'], ['shoot', '슛']],
+      defense: [['tackle', '태클'], ['press', '압박'], ['block', '차단'], ['contain', '지연 수비']]
+    };
+    const ACTION_NAMES = {
+      dribble: '고속 팬텀 드리블!', pass: '정밀 킬러 패스!', cross: '날카로운 측면 크로스!', shoot: '강력한 무회전 슛!',
+      tackle: '슬라이딩 태클!', press: '강한 전방 압박!', block: '패스·슛 차단!', contain: '버티는 지연 수비!'
+    };
+
+    // 현황판: 공격 팀이 오른쪽으로 공격한다고 보고 구역별 자리 (x 0 = 공격 팀 골문, y 0 = 위)
+    //   수비 팀은 MARK 짝을 골문 쪽에서 막고, 상대가 공격할 땐 전체를 180도 돌려 우리 골문이 늘 왼쪽
+    const FORM = [
+      { JAY: [0.05, 0.5], JW: [0.22, 0.5], KIRA: [0.36, 0.26], HY: [0.4, 0.78], BY: [0.56, 0.5] },
+      { JAY: [0.07, 0.5], JW: [0.32, 0.5], KIRA: [0.5, 0.28], HY: [0.58, 0.8], BY: [0.7, 0.48] },
+      { JAY: [0.09, 0.5], JW: [0.4, 0.46], KIRA: [0.6, 0.26], HY: [0.76, 0.84], BY: [0.82, 0.42] },
+      { JAY: [0.12, 0.5], JW: [0.46, 0.5], KIRA: [0.68, 0.24], HY: [0.84, 0.7], BY: [0.86, 0.42] }
+    ];
+    const MARK = { JAY: 'JAY', JW: 'BY', BY: 'JW', KIRA: 'HY', HY: 'KIRA' }; // 서로 맞붙는 자리 (골레이로끼리, 픽소↔피보, 아라↔아라)
+    const OPP_NUM = { JAY: 1, JW: 4, KIRA: 7, HY: 6, BY: 9 }; // 이름 없는 상대 선수 등번호 (에이스·수비 핵심은 자기 번호)
+
+    // ==========================================
+    // 4. 게임 상태 변수
+    // ==========================================
+    let sheetImg = null; // 시트 로드 전/실패 시 기본 아바타로 그림
+
+    const BASE_STATS = { shoot: 75, dribble: 75, pass: 75, cross: 75, defense: 75 };
+
+    const state = {
+      stageIndex: 0,
+      dialogueIndex: 0,
+      dialogueMode: 'pre', // 'pre' | 'post'
+      turn: 1,      // 몇 번째 라운드인지 (라운드 = 우리 공격 + 상대 공격)
+      maxTurns: 6,
+      step: 1,      // 이번 공격·수비의 진행 단계
+      scenarioId: null,
+      myScore: 0,
+      oppScore: 0,
+      stamina: 100,
+      maxStamina: 100,
+      isAnimating: false,
+      upgradePoints: 0,
+      stats: { ...BASE_STATS }
+    };
+
+    // ==========================================
+    // 5. 초기화 & 이미지
+    // ==========================================
+    function init() {
+      renderSquadCards();
+      showContinueButton();
+      // 홈 화면 앱: 오프라인용 서비스 워커 (파일로 직접 열었거나 지원 안 하는 환경이면 건너뜀)
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+      // sheet.webp 를 바꿨다면 이 폴더에서 sheet.js 를 다시 만든다:
+      // node -e "const fs=require('fs');fs.writeFileSync('sheet.js','window.SHEET_SRC=\"data:image/webp;base64,'+fs.readFileSync('sheet.webp').toString('base64')+'\";')"
+      const img = new Image();
+      img.onload = () => {
+        sheetImg = img;
+        STAGES.forEach(s => s.team.players.forEach(op => { op.art = makeOpponentArt(op, s.team); }));
+        renderSquadCards();
+      };
+      img.src = window.SHEET_SRC || 'sheet.webp';
+    }
+
+    // 캔버스는 2배 해상도로 두고 논리 좌표로 그린다
+    function prep(canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.imageSmoothingQuality = 'high';
+      return [ctx, canvas.width / 2, canvas.height / 2];
+    }
+
+    // src 의 비율 영역 c 를 비율 유지하며 그리기: cover(꽉 채움) / contain(하단 정렬 맞춤)
+    function drawCrop(ctx, src, c, dx, dy, dw, dh, contain) {
+      const sx = src.width * c.x, sy = src.height * c.y;
+      const sw = src.width * c.w, sh = src.height * c.h;
+      if (contain) {
+        const s = Math.min(dw / sw, dh / sh);
+        ctx.drawImage(src, sx, sy, sw, sh, dx + (dw - sw * s) / 2, dy + dh - sh * s, sw * s, sh * s);
+      } else {
+        const s = Math.max(dw / sw, dh / sh), tw = dw / s, th = dh / s;
+        ctx.drawImage(src, sx + (sw - tw) / 2, sy + (sh - th) / 2, tw, th, dx, dy, dw, dh);
+      }
+    }
+
+    // ---- 상대 선수 일러스트: 우리 선수 그림을 좌우 반전 + 팀 색으로 재색칠 ----
+    const hexRgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+
+    function toHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+      if (!d) return [0, 0, l];
+      const s = d / (1 - Math.abs(2 * l - 1));
+      const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return [h * 60, s, l];
+    }
+
+    function toRgb(h, s, l) {
+      const a = s * Math.min(l, 1 - l);
+      const f = n => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+      return [f(0), f(8), f(4)];
+    }
+
+    function makeOpponentArt(op, team) {
+      const c = SQUAD[op.body].portraitCrop;
+      const sw = Math.round(sheetImg.width * c.w), sh = Math.round(sheetImg.height * c.h);
+      const cv = document.createElement('canvas');
+      cv.width = sw; cv.height = sh;
+      const ctx = cv.getContext('2d');
+      ctx.translate(sw, 0);
+      ctx.scale(-1, 1); // 우리 팀을 마주 보도록 반전
+      ctx.drawImage(sheetImg, sheetImg.width * c.x, sheetImg.height * c.y, sw, sh, 0, 0, sw, sh);
+
+      let img;
+      try { img = ctx.getImageData(0, 0, sw, sh); } catch (e) { return cv; } // 픽셀을 못 읽는 환경이면 반전만
+      const d = img.data;
+      const [kh, ks, kl] = toHsl(...hexRgb(team.kit));
+      const [th, ts, tl] = toHsl(...hexRgb(team.trim));
+      const ah = toHsl(...hexRgb(team.aura))[0];
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 8) continue;
+        const [h, s, l] = toHsl(d[i], d[i + 1], d[i + 2]);
+        let out = null;
+        if (h >= 195 && h <= 255 && s > 0.3 && l < 0.32) out = toRgb(kh, ks, Math.min(0.92, kl * l / 0.14));          // 남색 유니폼 → 팀 컬러
+        else if (h >= 30 && h <= 55 && s > 0.55 && s < 0.92 && l > 0.3 && l < 0.78) out = toRgb(th, ts, Math.min(0.95, tl * l / 0.66)); // 금색 라인 → 팀 라인 (채도 최대인 노란 오라는 제외)
+        else if (s > 0.4 && l > 0.12 && (h < 7 || h > 40)) out = toRgb(ah, s, l);                                     // 오라·머리색 → 팀 오라 (피부색 계열 제외)
+        if (out) { d[i] = out[0]; d[i + 1] = out[1]; d[i + 2] = out[2]; }
+      }
+      ctx.putImageData(img, 0, 0);
+      return cv;
+    }
+
+    // 캐릭터 초상화 (시트 크롭, 시트가 없으면 기본 아바타)
+    function drawCharacterPortrait(canvas, playerKey) {
+      const [ctx, w, h] = prep(canvas);
+      const p = SQUAD[playerKey];
+      ctx.clearRect(0, 0, w, h);
+
+      const grad = ctx.createRadialGradient(w / 2, h * 0.55, 10, w / 2, h / 2, w * 0.8);
+      grad.addColorStop(0, p.auraColor + '55');
+      grad.addColorStop(1, '#070b16');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      if (sheetImg) {
+        drawCrop(ctx, sheetImg, p.portraitCrop, 0, h * 0.06, w, h * 0.94, true);
+        return;
+      }
+
+      // 기본 실루엣 + 오라
+      ctx.save();
+      ctx.strokeStyle = p.auraColor + '66';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo((w / 8) * i, h);
+        ctx.lineTo((w / 8) * i + 10, 0);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(w * 0.24, h * 0.36, w * 0.52, h * 0.48, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = playerKey === 'HY' ? '#d99b66' : '#f8d5c2';
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.24, w * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = playerKey === 'BY' ? '#dc2626' : (playerKey === 'KIRA' ? '#94a3b8' : '#1e293b');
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.20, w * 0.16, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = p.auraColor;
+      ctx.shadowColor = p.auraColor;
+      ctx.shadowBlur = 10;
+      ctx.fillRect(w * 0.42, h * 0.23, 6, 3);
+      ctx.fillRect(w * 0.53, h * 0.23, 6, 3);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#facc15';
+      ctx.font = '900 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.number, w * 0.5, h * 0.65);
+      ctx.restore();
+    }
+
+    function drawOpponentPortrait(canvas, op, team) {
+      const [ctx, w, h] = prep(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const grad = ctx.createRadialGradient(w / 2, h * 0.55, 10, w / 2, h / 2, w * 0.8);
+      grad.addColorStop(0, team.aura + '55');
+      grad.addColorStop(1, '#0d0710');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      if (op.art) {
+        drawCrop(ctx, op.art, FULL, 0, h * 0.06, w, h * 0.94, true);
+      } else {
+        ctx.fillStyle = team.kit;
+        ctx.font = '900 48px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`#${op.number}`, w / 2, h * 0.6);
+      }
+    }
+
+    function renderSquadCards() {
+      const grid = document.getElementById('squadGrid');
+      grid.innerHTML = Object.keys(SQUAD).map(key => {
+        const p = SQUAD[key];
+        return `
+          <div class="player-card">
+            <div class="player-portrait-box">
+              <canvas id="cardCanvas_${key}" width="360" height="440"></canvas>
+              <span class="pos-tag">${p.role.split(' ')[0]}</span>
+              <span class="num-tag">#${p.number}</span>
+            </div>
+            <h3>${p.name}</h3>
+            <div class="player-spec">${p.spec}</div>
+            <div class="skill-pill">⚡ ${p.skillName}</div>
+          </div>`;
+      }).join('');
+      Object.keys(SQUAD).forEach(key => drawCharacterPortrait(document.getElementById(`cardCanvas_${key}`), key));
+    }
+
+    // ==========================================
+    // 6. 화면 전환 & 스토리 대화 & 상대 분석
+    // ==========================================
+    function showScreen(screenId) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+      window.scrollTo(0, 0);
+    }
+
+    function startStoryStage(idx) {
+      state.stageIndex = idx;
+      state.upgradePoints = 0;
+      saveProgress(idx);
+      state.dialogueIndex = 0;
+      state.dialogueMode = 'pre';
+      showScreen('storyScreen');
+      renderDialogue();
+    }
+
+    function renderDialogue() {
+      const stage = STAGES[state.stageIndex];
+      const list = state.dialogueMode === 'pre' ? stage.preDialogues : stage.postWinDialogues;
+      const item = list[state.dialogueIndex];
+      const player = SQUAD[item.speaker];
+
+      document.getElementById('storyStageBadge').textContent =
+        `${stage.title} · ${state.dialogueMode === 'pre' ? '경기 전 라커룸' : '우승 세리머니'}`;
+      document.getElementById('speakerName').textContent = `${player.name} (${player.role} #${player.number})`;
+      document.getElementById('dialogueText').textContent = `"${item.text}"`;
+      drawCharacterPortrait(document.getElementById('speakerCanvas'), item.speaker);
+
+      const isLast = state.dialogueIndex === list.length - 1;
+      document.getElementById('storyNextBtn').textContent = isLast
+        ? (state.dialogueMode === 'pre' ? '🔍 상대 팀 분석 보기' : '🏆 훈련 포인트 분배하기')
+        : '다음 대사 ▶';
+    }
+
+    function nextDialogue() {
+      const stage = STAGES[state.stageIndex];
+      const list = state.dialogueMode === 'pre' ? stage.preDialogues : stage.postWinDialogues;
+
+      if (state.dialogueIndex < list.length - 1) {
+        state.dialogueIndex++;
+        renderDialogue();
+      } else if (state.dialogueMode === 'pre') {
+        openScout();
+      } else {
+        openUpgradeScreen();
+      }
+    }
+
+    function openScout() {
+      const stage = STAGES[state.stageIndex], team = stage.team;
+      document.getElementById('scoutStage').textContent = `${stage.title} · 상대 분석`;
+      document.getElementById('scoutTeam').textContent = team.name;
+      document.getElementById('scoutStyle').textContent = team.style;
+      document.getElementById('scoutGrid').innerHTML = team.players.map((op, i) => `
+        <div class="player-card opp">
+          <div class="player-portrait-box">
+            <canvas id="oppCanvas_${i}" width="360" height="440"></canvas>
+            <span class="pos-tag">${i ? '수비 핵심' : '에이스'}</span>
+            <span class="num-tag">#${op.number}</span>
+          </div>
+          <h3>${op.name}</h3>
+          <div class="player-spec">${op.role}<br>${op.spec}</div>
+          <div class="skill-pill">⚡ ${op.skillName}</div>
+          <p class="opp-line">"${op.line}"</p>
+        </div>`).join('');
+      team.players.forEach((op, i) => drawOpponentPortrait(document.getElementById(`oppCanvas_${i}`), op, team));
+      showScreen('scoutScreen');
+    }
+
+    // ==========================================
+    // 7. 경기 진행: 라운드 = 우리 공격 → 상대 공격(수비)
+    //    공격이 끝나면(득점·볼 뺏김) 상대 공격, 수비가 끝나면(볼 탈취·실점) 다음 라운드 우리 공격
+    // ==========================================
+    function startMatch() {
+      const stage = STAGES[state.stageIndex];
+      state.turn = 1;
+      state.myScore = 0;
+      state.oppScore = 0;
+      state.stamina = state.maxStamina;
+      document.getElementById('opponentName').textContent = stage.team.name;
+      showScreen('matchScreen');
+      startPossession('jw_build');
+    }
+
+    // 공격·수비가 끝난 뒤 다음 상황으로. 마지막 라운드 후 동점이면 골든골 연장 (먼저 넣는 팀 승리)
+    function nextPossession(id) {
+      const decided = state.myScore !== state.oppScore;
+      if (state.turn > state.maxTurns && decided) return finishMatch();
+      if (!SCENARIOS[id].def) { // 수비가 끝나 라운드 종료
+        if (state.turn >= state.maxTurns && decided) return finishMatch();
+        state.turn++;
+      }
+      startPossession(id);
+    }
+
+    function startPossession(id) {
+      const stage = STAGES[state.stageIndex];
+      const kind = SCENARIOS[id].def ? '수비' : '공격';
+      const half = state.turn <= 3 ? `전반 ${state.turn}번째 ${kind}` : (state.turn <= state.maxTurns ? `후반 ${state.turn - 3}번째 ${kind}` : `연장 골든골 ${kind}`);
+      document.getElementById('matchPhaseLabel').textContent = `${stage.title.split(':')[0]} · ${half}`;
+      state.step = 1;
+      showScenario(id);
+    }
+
+    // 버튼 아래 작은 글씨: 공격은 성공하면 어디로, 수비는 뚫리면 어디까지 밀리는지
+    function destLabel(sc, act) {
+      const n = sc.next[act];
+      if (sc.def) return n === 'goal' ? '뚫리면 바로 실점' : `뚫리면 → ${SCENARIOS[n].tag}`;
+      if (n === 'shot') return act === 'shoot' ? ['장거리 슛 · 확률 낮음', '중거리 슛 · 확률 낮음', '중거리 슛', '골문 슈팅'][sc.zone] : '→ 그대로 득점 시도';
+      const na = SQUAD[SCENARIOS[n].actor];
+      return na.id === sc.actor ? `→ ${na.name} 계속 전진` : `→ ${na.name} 연결`;
+    }
+
+    function showScenario(id) {
+      const sc = SCENARIOS[id], actor = SQUAD[sc.actor];
+      const team = STAGES[state.stageIndex].team;
+      const fill = t => t.replace(/\{ace\}/g, team.players[0].name).replace(/\{wall\}/g, team.players[1].name);
+      state.scenarioId = id;
+      state.isAnimating = false;
+
+      document.getElementById('matchScreen').classList.toggle('def', !!sc.def);
+      document.getElementById('cutinBanner').classList.remove('show', 'opp');
+      document.getElementById('scoreDisplay').textContent = `${state.myScore} : ${state.oppScore}`;
+      if (sc.def) {
+        const op = team.players[sc.carrier];
+        document.getElementById('activePlayerChip').innerHTML =
+          `🛡️ <strong>${actor.name}</strong> #${actor.number} vs ${op.name} #${op.number}`;
+      } else {
+        document.getElementById('activePlayerChip').innerHTML =
+          `⚡ 볼 소유: <strong>${actor.name}</strong> (${actor.role.split(' ')[0]} #${actor.number})`;
+      }
+      updateStaminaUI();
+
+      document.getElementById('situationTitle').textContent = sc.def
+        ? `🛡️ 수비 ${state.step}단계 · ${DEF_ZONE[sc.zone]} | ${fill(sc.title)}`
+        : `📍 빌드업 ${state.step}단계 · ${ZONE_NAMES[sc.zone]} | ${sc.title}`;
+      document.getElementById('situationDesc').textContent = fill(sc.desc);
+      document.getElementById('situationHint').textContent = `💡 ${fill(sc.hint)}`;
+      document.querySelectorAll('#actionGrid .btn-action').forEach((b, i) => {
+        const [act, label] = ACTS[sc.def ? 'defense' : 'attack'][i];
+        b.dataset.act = act;
+        b.innerHTML = `${(sc.labels && sc.labels[act]) || label}<span>${destLabel(sc, act)}</span>`;
+      });
+      document.getElementById('skillBtn').innerHTML = sc.def
+        ? `🛡️ 수비 필살기: ${actor.defSkill}<span>${destLabel(sc, 'skill')} · 스태미나 35</span>`
+        : `⚡ 필살기: ${actor.skillName}<span>${destLabel(sc, 'skill')} · 스태미나 35</span>`;
+
+      setButtonsDisabled(false);
+      drawMatchStage(sc, 'idle');
+      drawMinimap(sc);
+    }
+
+    function updateStaminaUI() {
+      const pct = Math.max(0, Math.min(100, (state.stamina / state.maxStamina) * 100));
+      document.getElementById('staminaText').textContent = `${state.stamina} / ${state.maxStamina}`;
+      document.getElementById('staminaFill').style.width = `${pct}%`;
+    }
+
+    function setButtonsDisabled(disabled) {
+      document.querySelectorAll('#actionGrid button').forEach(btn => {
+        btn.disabled = disabled || (btn.id === 'skillBtn' && state.stamina < 35);
+      });
+    }
+
+    // 성공 확률: 빌드업 연결은 슈팅보다 쉽고, 슈팅은 골문에서 멀수록 어렵다
+    //   수비 성공 = 볼 탈취. 태클은 확률이 높지만 뚫리면 더 크게 밀린다 (next 참고)
+    function successChance(sc, act) {
+      const stage = STAGES[state.stageIndex];
+      let p = (sc.def ? 0.26 : 0.52) + (sc.bonus || 0); // 수비 기본값은 시뮬레이션으로 맞춤 (단계별 승률이 수비 추가 전과 비슷하게)
+      if (sc.best.includes(act)) p += 0.25;
+      else if (sc.good.includes(act)) p += 0.08;
+      if (act === 'skill') p += 0.22;
+      if (act === 'tackle') p += 0.1;
+      if (sc.def) p += (state.stats.defense - 75) * 0.005;
+      else {
+        p = sc.next[act] === 'shot' ? p * SHOT_RANGE[sc.zone] : p + 0.12;
+        p += (state.stats[act === 'skill' ? SQUAD[sc.actor].stat : act] - 75) * 0.005;
+      }
+      return Math.min(0.95, Math.max(0.1, p / (stage.difficulty * 0.88)));
+    }
+
+    // 현황판: 양 팀 5명의 자리와 등번호, 볼 위치 (우리 골문은 늘 왼쪽)
+    function drawMinimap(sc) {
+      const [ctx, w, h] = prep(document.getElementById('miniMap'));
+      const team = STAGES[state.stageIndex].team;
+      const oppNum = { ...OPP_NUM };
+      team.players.forEach(op => { oppNum[op.body] = op.number; });
+
+      // 공격 팀 기준으로 자리 계산
+      const carrier = sc.def ? team.players[sc.carrier].body : sc.actor;
+      const presser = sc.def ? sc.actor : team.players[sc.zone === 3 ? 1 : 0].body; // 볼을 막는 선수 (스테이지 그림과 같은 선수)
+      const target = { ...MARK }; // 수비 자리 → 막는 공격 자리
+      if (presser !== 'JAY' && target[presser] !== carrier) {
+        const was = target[carrier]; // 원래 볼 가진 선수를 막던 수비
+        if (was !== 'JAY') target[was] = target[presser];
+        target[presser] = carrier;
+      }
+      const att = FORM[sc.zone];
+      const defPos = d => d === 'JAY' ? [0.95, 0.5] : [att[target[d]][0] + 0.08, att[target[d]][1] + (att[target[d]][1] < 0.5 ? 0.11 : -0.11)];
+      const toPx = ([x, y]) => {
+        if (sc.def) { x = 1 - x; y = 1 - y; } // 상대 공격: 180도 돌려 우리 골문을 왼쪽에
+        return [w * Math.min(0.95, Math.max(0.05, x)), h * Math.min(0.9, Math.max(0.1, y))];
+      };
+
+      // 경기장
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(6, 46, 34, 0.9)';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 4); ctx.lineTo(w / 2, h - 4);
+      ctx.moveTo(w / 2 + 13, h / 2); ctx.arc(w / 2, h / 2, 13, 0, Math.PI * 2);
+      ctx.moveTo(4, h / 2 - 24); ctx.arc(4, h / 2, 24, -Math.PI / 2, Math.PI / 2);
+      ctx.moveTo(w - 4, h / 2 + 24); ctx.arc(w - 4, h / 2, 24, Math.PI / 2, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.font = '900 10px sans-serif';
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = sc.def ? '#fb7185' : '#7dd3fc';
+      ctx.fillText(sc.def ? '◀ 상대 공격' : '우리 공격 ▶', 9, h - 9);
+
+      const dot = (pos, num, fill, text, ring) => {
+        const [x, y] = toPx(pos);
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.lineWidth = ring ? 2.5 : 1;
+        ctx.strokeStyle = ring || 'rgba(255, 255, 255, 0.7)';
+        ctx.stroke();
+        ctx.fillStyle = text;
+        ctx.font = '900 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(num, x, y + 0.5);
+        return [x, y];
+      };
+      const slots = Object.keys(MARK);
+      const ourPos = s => sc.def ? defPos(s) : att[s];
+      const oppPos = s => sc.def ? att[s] : defPos(s);
+      // 금색 테두리 = 볼 가진 선수, 흰 테두리 = 그를 막는 선수
+      slots.forEach(s => dot(oppPos(s), oppNum[s], team.kit, team.trim, s === carrier && sc.def ? '#facc15' : (s === presser && !sc.def ? '#fff' : null)));
+      slots.forEach(s => dot(ourPos(s), SQUAD[s].number, '#0369a1', '#fff', s === sc.actor ? (sc.def ? '#fff' : '#facc15') : null));
+      // 볼
+      const [bx, by] = toPx(att[carrier]);
+      const dir = sc.def ? -1 : 1;
+      ctx.beginPath();
+      ctx.arc(bx + dir * 10, by + 8, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#000';
+      ctx.stroke();
+    }
+
+    // (cx, cy) 를 중심으로 퍼지는 집중선
+    function speedLines(ctx, cx, cy, color, strong, r1 = strong ? 150 : 170, r2 = 480) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = strong ? 4 : 2.5;
+      for (let i = 0; i < 28; i++) {
+        const a = (Math.PI * 2 / 28) * i;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 스테이지 캔버스. mode: 'idle' 상황 | 'action' 일반 행동 | 'skill' 필살기
+    function drawMatchStage(sc, mode) {
+      const [ctx, w, h] = prep(document.getElementById('stageCanvas'));
+      const actor = SQUAD[sc.actor];
+      const team = STAGES[state.stageIndex].team;
+      // 상대: 수비 상황이면 볼 가진 선수, 공격 상황이면 막는 선수 (문전에선 수비 핵심, 그 외엔 에이스)
+      const marker = sc.def ? team.players[sc.carrier] : team.players[sc.zone === 3 ? 1 : 0];
+      ctx.clearRect(0, 0, w, h);
+
+      if (sheetImg) {
+        if (mode === 'skill' && actor.cutinCrop) {
+          drawCrop(ctx, sheetImg, actor.cutinCrop, 0, 0, w, h);
+        } else {
+          drawCrop(ctx, sheetImg, BG_CROPS[sc.bgType], 0, 0, w, h);
+          const vig = ctx.createLinearGradient(0, 0, w, 0);
+          vig.addColorStop(0, 'rgba(5, 9, 20, 0.75)');
+          vig.addColorStop(0.35, 'rgba(5, 9, 20, 0.15)');
+          vig.addColorStop(0.65, 'rgba(5, 9, 20, 0.15)');
+          vig.addColorStop(1, 'rgba(5, 9, 20, 0.85)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, w, h);
+
+          if (mode === 'skill') {
+            // 컷인 그림이 없는 선수: 오라 색으로 물들이고 중앙에 크게
+            const aura = ctx.createRadialGradient(w / 2, h * 0.6, 20, w / 2, h * 0.6, w * 0.5);
+            aura.addColorStop(0, actor.auraColor + 'dd');
+            aura.addColorStop(1, actor.auraColor + '22');
+            ctx.fillStyle = aura;
+            ctx.fillRect(0, 0, w, h);
+            drawCrop(ctx, sheetImg, actor.portraitCrop, w * 0.25, 0, w * 0.5, h, true);
+          } else {
+            if (marker.art) { // 왼쪽 위는 현황판 자리라 가운데에
+              const mx = 236;
+              drawCrop(ctx, marker.art, FULL, mx, 44, 190, h - 44, true);
+              ctx.fillStyle = 'rgba(127, 29, 29, 0.88)';
+              ctx.fillRect(mx + 2, h - 40, 186, 32);
+              ctx.fillStyle = '#fff';
+              ctx.font = '800 20px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(`${marker.name} #${marker.number}`, mx + 95, h - 17);
+            }
+            drawCrop(ctx, sheetImg, actor.portraitCrop, w - 206, 12, 204, h - 12, true);
+          }
+        }
+      } else {
+        // 시트가 없을 때 기본 경기장
+        const fieldGrad = ctx.createLinearGradient(0, 0, 0, h);
+        fieldGrad.addColorStop(0, '#071124');
+        fieldGrad.addColorStop(0.45, '#0b253a');
+        fieldGrad.addColorStop(1, '#064e3b');
+        ctx.fillStyle = fieldGrad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(w * 0.36, h * 0.26, w * 0.28, h * 0.22);
+        const auraGrad = ctx.createRadialGradient(w * 0.5, h * 0.55, 15, w * 0.5, h * 0.55, mode !== 'idle' ? 240 : 130);
+        auraGrad.addColorStop(0, actor.auraColor + 'cc');
+        auraGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = auraGrad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${actor.name} #${actor.number}`, w * 0.5, h * 0.58);
+      }
+
+      if (mode !== 'idle') speedLines(ctx, w / 2, h / 2, mode === 'skill' ? '#facc15aa' : '#38bdf899', mode === 'skill');
+    }
+
+    // 상대 에이스의 역습 득점 장면
+    function drawOppAttack(op, team) {
+      const [ctx, w, h] = prep(document.getElementById('stageCanvas'));
+      ctx.clearRect(0, 0, w, h);
+      if (sheetImg) drawCrop(ctx, sheetImg, BG_CROPS.duel, 0, 0, w, h);
+      const tint = ctx.createRadialGradient(w / 2, h * 0.6, 20, w / 2, h * 0.6, w * 0.55);
+      tint.addColorStop(0, team.aura + 'bb');
+      tint.addColorStop(1, 'rgba(60, 5, 15, 0.85)');
+      ctx.fillStyle = tint;
+      ctx.fillRect(0, 0, w, h);
+      if (op.art) drawCrop(ctx, op.art, FULL, w * 0.25, 0, w * 0.5, h, true);
+      speedLines(ctx, w / 2, h / 2, '#f43f5eaa', true);
+    }
+
+    function showBanner(sub, title, opp) {
+      const el = document.getElementById('cutinBanner');
+      document.getElementById('cutinSub').textContent = sub;
+      document.getElementById('cutinTitle').textContent = title;
+      el.classList.toggle('opp', !!opp);
+      el.classList.add('show');
+    }
+
+    function shake(flash) {
+      const stageEl = document.getElementById('cutsceneStage');
+      const flashEl = document.getElementById('flashOverlay');
+      stageEl.classList.remove('shake-effect');
+      flashEl.classList.remove('flash-active');
+      void stageEl.offsetWidth; // 애니메이션 재시작
+      stageEl.classList.add('shake-effect');
+      if (flash) flashEl.classList.add('flash-active');
+    }
+
+    function showResult(title, desc, hint) {
+      document.getElementById('scoreDisplay').textContent = `${state.myScore} : ${state.oppScore}`;
+      document.getElementById('situationTitle').textContent = title;
+      document.getElementById('situationDesc').textContent = desc;
+      document.getElementById('situationHint').textContent = hint;
+    }
+
+    // ==========================================
+    // 만화 3컷 연출: 1컷 시작 · 2컷 동작(움직임) · 3컷 결과
+    // 패널은 논리 480x640 캔버스 위의 기울어진 다각형
+    // ==========================================
+    const COMIC_T = { p2: 450, p2end: 1150, p3: 1200, end: 2300 }; // ms
+    const PANELS = [
+      [[10, 10], [470, 10], [470, 192], [10, 214]],
+      [[10, 228], [470, 206], [470, 440], [10, 420]],
+      [[10, 434], [470, 454], [470, 630], [10, 630]]
+    ];
+    const SFX = { pass: '슈욱—!', cross: '휘이잉—!', dribble: '휙! 휙!', shoot: '콰앙!!' };
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const upper = c => ({ x: c.x, y: c.y, w: c.w, h: c.h * 0.52 }); // 상반신 클로즈업
+
+    function playComic(story, done) {
+      if (!sheetImg) { setTimeout(done, 1300); return; } // 그림이 없으면 기존 컷인만
+      const overlay = document.getElementById('comic');
+      const canvas = document.getElementById('comicCanvas');
+      const start = performance.now();
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        overlay.classList.remove('show');
+        done();
+      };
+      overlay.onclick = finish; // 탭하면 넘기기
+      overlay.classList.add('show');
+      setTimeout(finish, COMIC_T.end + 500); // 탭이 백그라운드여도 경기가 멈추지 않게
+      const frame = now => {
+        if (finished) return;
+        const t = now - start;
+        drawComic(canvas, story, reduceMotion ? COMIC_T.end : t);
+        if (t >= COMIC_T.end) finish(); else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }
+
+    function drawComic(canvas, s, t) {
+      const [ctx, W, H] = prep(canvas);
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, W, H);
+      const starts = [0, COMIC_T.p2, COMIC_T.p3];
+      const draws = [comicStart, comicMotion, comicResult];
+      PANELS.forEach((poly, i) => {
+        const lt = t - starts[i];
+        if (lt < 0) return;
+        const k = Math.min(1, lt / 200); // 옆에서 미끄러져 들어오기
+        const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]);
+        const b = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+        const path = () => { ctx.beginPath(); poly.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
+        ctx.save();
+        ctx.globalAlpha = k;
+        ctx.translate((1 - k) * (i === 1 ? 60 : -60), 0);
+        path();
+        ctx.save();
+        ctx.clip();
+        draws[i](ctx, b, s, lt);
+        ctx.restore();
+        path();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#f8fafc';
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    // 효과음 글자 (검은 외곽선)
+    function sfx(ctx, text, x, y, size, color, rot = -0.12) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.font = `900 ${size}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = size / 5;
+      ctx.strokeStyle = '#000';
+      ctx.strokeText(text, 0, 0);
+      ctx.fillStyle = color;
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
+
+    // 내레이션 상자 (작은 글씨 + 큰 글씨)
+    function caption(ctx, small, big, x, y) {
+      ctx.save();
+      ctx.textBaseline = 'top';
+      ctx.font = '900 21px sans-serif';
+      const size = Math.min(21, 21 * 300 / ctx.measureText(big).width);
+      ctx.font = `900 ${size}px sans-serif`;
+      const bw = ctx.measureText(big).width;
+      ctx.font = '800 16px sans-serif';
+      const w = Math.max(bw, ctx.measureText(small).width) + 20;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.fillRect(x, y, w, 52);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, w, 52);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(small, x + 10, y + 6);
+      ctx.fillStyle = '#fff';
+      ctx.font = `900 ${size}px sans-serif`;
+      ctx.fillText(big, x + 10, y + 25);
+      ctx.restore();
+    }
+
+    // 말풍선: (cx, cy) 중심, 꼬리 끝은 (tx, ty)
+    function bubble(ctx, text, cx, cy, tx, ty) {
+      ctx.save();
+      ctx.font = '800 18px sans-serif';
+      const lines = [];
+      let cur = '';
+      for (const word of text.split(' ')) {
+        const tryLine = cur ? `${cur} ${word}` : word;
+        if (cur && ctx.measureText(tryLine).width > 160) { lines.push(cur); cur = word; } else cur = tryLine;
+      }
+      lines.push(cur);
+      const lh = 22;
+      const rx = Math.max(...lines.map(l => ctx.measureText(l).width)) / 2 + 20, ry = lines.length * lh / 2 + 14;
+      const a = Math.atan2(ty - cy, tx - cx);
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); // 말꼬리
+      ctx.moveTo(cx + Math.cos(a - 0.3) * rx * 0.8, cy + Math.sin(a - 0.3) * ry * 0.8);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(cx + Math.cos(a + 0.3) * rx * 0.8, cy + Math.sin(a + 0.3) * ry * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#000';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      lines.forEach((l, i) => ctx.fillText(l, cx, cy + (i - (lines.length - 1) / 2) * lh));
+      ctx.restore();
+    }
+
+    function drawBall(ctx, x, y, r, glow) {
+      ctx.save();
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = r * 1.5;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(1.5, r / 9);
+      ctx.strokeStyle = '#111';
+      ctx.stroke();
+      ctx.clip();
+      // 가운데 오각형 + 테두리 오각형 5개 + 이음선
+      ctx.fillStyle = '#111';
+      const pent = (cx, cy, pr) => {
+        ctx.beginPath();
+        for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * Math.PI * 0.4; ctx.lineTo(cx + Math.cos(a) * pr, cy + Math.sin(a) * pr); }
+        ctx.closePath();
+        ctx.fill();
+      };
+      pent(x, y, r * 0.36);
+      ctx.lineWidth = Math.max(1, r / 14);
+      for (let k = 0; k < 5; k++) {
+        const out = Math.PI / 2 + k * Math.PI * 0.4, seam = -Math.PI / 2 + k * Math.PI * 0.4;
+        pent(x + Math.cos(out) * r * 1.02, y + Math.sin(out) * r * 1.02, r * 0.4);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(seam) * r * 0.36, y + Math.sin(seam) * r * 0.36);
+        ctx.lineTo(x + Math.cos(seam) * r * 0.8, y + Math.sin(seam) * r * 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 1컷: 볼 소유자 클로즈업 + 행동 이름
+    function comicStart(ctx, b, s, lt) {
+      const { actor } = s, skill = s.act === 'skill';
+      if (skill && actor.cutinCrop) {
+        const g = 1 + 0.08 * Math.min(1, lt / 700); // 천천히 줌인
+        drawCrop(ctx, sheetImg, actor.cutinCrop, b.x - b.w * (g - 1) / 2, b.y - b.h * (g - 1) / 2, b.w * g, b.h * g);
+      } else {
+        drawCrop(ctx, sheetImg, BG_CROPS[s.sc.bgType], b.x, b.y, b.w, b.h);
+        ctx.fillStyle = skill ? actor.auraColor + '77' : 'rgba(5, 9, 20, 0.55)';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        speedLines(ctx, b.x + b.w * 0.72, b.y + b.h * 0.45, actor.auraColor + '99', skill, 70, 420);
+        drawCrop(ctx, sheetImg, upper(actor.portraitCrop), b.x + b.w * 0.44, b.y + 8, b.w * 0.54, b.h - 8, true);
+      }
+      caption(ctx, `${actor.name} #${actor.number}`, s.title, b.x + 8, b.y + 8);
+      sfx(ctx, skill ? '필살!!' : s.sfx1, b.x + b.w * 0.24, b.y + b.h * 0.66, skill ? 54 : 44, skill ? '#facc15' : '#fff');
+    }
+
+    // 2컷: 동작 (공 궤적·잔상이 실제로 움직임)
+    //   A = 볼 가진 쪽, D = 막는 쪽, R = 받는 쪽 (그림 {src, crop}), attOk = 볼 가진 쪽이 성공했는지
+    //   수비 상황이면 A 가 상대, D 가 우리 선수
+    function comicMotion(ctx, b, s, lt) {
+      const p = 1 - (1 - Math.min(1, lt / (COMIC_T.p2end - COMIC_T.p2))) ** 2; // ease-out
+      const skill = s.act === 'skill';
+      const X = f => b.x + b.w * f, Y = f => b.y + b.h * f;
+      const fig = (f, cx, alpha = 1) => { // 전신 그림을 cx 중심에
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        drawCrop(ctx, f.src, f.crop, cx - b.w * 0.15, b.y + 10, b.w * 0.3, b.h - 10, true);
+        ctx.restore();
+      };
+
+      drawCrop(ctx, sheetImg, BG_CROPS[s.motion === 'shoot' ? 'goal' : s.sc.bgType], b.x, b.y, b.w, b.h);
+      ctx.fillStyle = skill ? s.actor.auraColor + '55' : 'rgba(5, 9, 20, 0.35)';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      if (skill) speedLines(ctx, X(0.5), Y(0.5), '#facc1599', true, 90, 420);
+
+      if (s.motion === 'dribble') {
+        const q = s.attOk ? p : Math.min(p, 0.42); // 막히면 수비수 앞에서 멈춤
+        fig(s.D, X(0.56));
+        for (let g = 3; g >= 1; g--) fig(s.A, X(0.12 + 0.76 * Math.max(0, q - g * 0.09)), 0.16 * (4 - g)); // 잔상
+        fig(s.A, X(0.12 + 0.76 * q));
+        if (!s.attOk && p > 0.42) sfx(ctx, s.hit, X(0.3), Y(0.55), 50, s.hitColor);
+      } else if (s.motion === 'shoot') {
+        fig(s.A, X(0.18));
+        const bx = X(0.3 + 0.38 * p), by = Y(0.64 - 0.22 * p), r = 6 + 48 * p; // 화면 앞으로 커지며 날아옴
+        ctx.save();
+        ctx.strokeStyle = s.shotColor;
+        ctx.lineWidth = 3;
+        for (let i = -3; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(bx - r * 2.4, by + i * r * 0.28 + r * 0.6);
+          ctx.lineTo(bx - r * 0.7, by + i * r * 0.28);
+          ctx.stroke();
+        }
+        ctx.restore();
+        drawBall(ctx, bx, by, r, s.shotColor);
+        if (!s.attOk && p > 0.9) sfx(ctx, s.hit, X(0.8), Y(0.3), 46, s.hitColor);
+      } else { // pass · cross: 막히면 중간의 수비가 끊어냄
+        const tx = X(s.attOk ? 0.8 : 0.52);
+        fig(s.A, X(0.16));
+        fig(s.R, X(0.84));
+        if (!s.attOk) fig(s.D, X(0.52));
+        const sx = X(0.24), sy = Y(0.6), ey = Y(0.52);
+        const at = u => [sx + (tx - sx) * u, sy + (ey - sy) * u - (s.motion === 'cross' ? Math.sin(Math.PI * u) * b.h * 0.42 : 0)];
+        ctx.save();
+        ctx.strokeStyle = s.trail;
+        ctx.shadowColor = s.trail;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = skill ? 10 : 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let u = Math.max(0, p - 0.45); u < p; u += 0.02) ctx.lineTo(...at(u));
+        ctx.lineTo(...at(p));
+        ctx.stroke();
+        ctx.restore();
+        drawBall(ctx, ...at(p), 9, '#ffffff');
+        if (!s.attOk && p > 0.97) sfx(ctx, s.hit, X(0.66), Y(0.4), 44, s.hitColor);
+      }
+      if (lt > 80) sfx(ctx, SFX[s.motion], X(0.5), Y(0.16), skill ? 42 : 36, skill ? '#facc15' : '#fff', -0.06);
+      if (skill && lt < 180) { // 필살기 섬광
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * (1 - lt / 180)})`;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+      }
+    }
+
+    // 3컷: 결과. s.res = { bg, tint, aura, fig, side: 'L'|'R', line, big?(득점·실점 글자), cap?[작은 글씨, 큰 글씨] }
+    function comicResult(ctx, b, s, lt) {
+      const r = s.res, L = r.side === 'L';
+      const pop = 1 + 0.4 * Math.max(0, 1 - lt / 200); // 글자가 튀어나왔다 자리잡음
+      const X = f => b.x + b.w * f, Y = f => b.y + b.h * f;
+      const j = r.big && lt < 300 ? (Math.random() - 0.5) * 10 : 0; // 골망 흔들림
+      drawCrop(ctx, sheetImg, BG_CROPS[r.bg], b.x + j, b.y + j, b.w, b.h);
+      ctx.fillStyle = r.tint;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      speedLines(ctx, X(L ? 0.25 : 0.75), Y(0.5), r.aura, !!r.big, 60, 420);
+      drawCrop(ctx, r.fig.src, upper(r.fig.crop), L ? b.x : X(0.5), b.y + 22, b.w * 0.5, b.h - 22, true);
+      const bx = X(L ? 0.72 : 0.28); // 말풍선·글자는 그림 반대편
+      if (r.big) {
+        sfx(ctx, r.big, bx, Y(0.38), 58 * pop, r.bigColor);
+        bubble(ctx, r.line, bx, Y(0.76), X(L ? 0.42 : 0.58), Y(0.62));
+      } else {
+        bubble(ctx, r.line, bx, Y(0.36), X(L ? 0.44 : 0.56), Y(0.42));
+        caption(ctx, r.cap[0], r.cap[1], b.x + 8, b.y + b.h - 60);
+      }
+    }
+
+    const ours = p => ({ src: sheetImg, crop: p.portraitCrop });
+    const theirs = op => ({ src: op.art, crop: FULL });
+    const DEF_SFX = { tackle: '슈팍!', press: '바짝!', block: '막아!', contain: '스윽…' };
+    const DEF_HIT = { tackle: '뺏었다!', press: '꽉!', block: '탁!', contain: '스톱!', skill: '탁!' };
+
+    function handleChoice(act) {
+      if (state.isAnimating || !act) return;
+      if (act === 'skill' && state.stamina < 35) return;
+      state.isAnimating = true;
+      setButtonsDisabled(true);
+
+      const stage = STAGES[state.stageIndex], team = stage.team;
+      const sc = SCENARIOS[state.scenarioId], actor = SQUAD[sc.actor];
+      const next = sc.next[act];
+      const ok = Math.random() < successChance(sc, act);
+
+      state.stamina = act === 'skill' ? state.stamina - 35 : Math.min(state.maxStamina, state.stamina + 5);
+      updateStaminaUI();
+
+      const title = act === 'skill' ? `필살! ${sc.def ? actor.defSkill : actor.skillName}!`
+        : (sc.labels && sc.labels[act] ? `${sc.labels[act]}!` : ACTION_NAMES[act]);
+      shake(act === 'skill');
+      showBanner(`${actor.name} #${actor.number} ${act === 'skill' ? 'SIGNATURE HISSATSU' : (sc.def ? 'DEFENSE' : 'ACTION')}`, title);
+      drawMatchStage(sc, act === 'skill' ? 'skill' : 'action');
+
+      const m = { act, ok, next, sc, actor, team, title };
+      const story = sc.def ? defenseStory(m) : attackStory(m);
+      playComic(story, () => {
+        document.getElementById('cutinBanner').classList.remove('show');
+        (sc.def ? afterDefense : afterAttack)(story);
+      });
+    }
+
+    // 공격 만화: 필살기는 선수 고유 동작(move)으로 그린다
+    function attackStory(m) {
+      const { act, ok, next, sc, actor, team } = m;
+      const target = next !== 'shot' ? SQUAD[SCENARIOS[next].actor] : null;
+      let motion = act === 'skill' ? actor.move : act;
+      if (!target && (motion === 'pass' || motion === 'cross')) motion = 'shoot';
+      const opp = team.players[next === 'shot' || sc.zone === 3 ? 1 : 0]; // 슈팅·문전은 수비 핵심, 그 외엔 에이스가 막음
+      const res = ok && next === 'shot'
+        ? { bg: 'goal', tint: 'rgba(250, 204, 21, 0.2)', aura: '#facc15aa', fig: ours(actor), side: 'R', line: actor.goalLine, big: 'GOAL!!', bigColor: '#facc15' }
+        : ok
+        ? { bg: SCENARIOS[next].bgType, tint: 'rgba(5, 9, 20, 0.5)', aura: target.auraColor + '99', fig: ours(target), side: 'R',
+            line: target === actor ? '아무도 못 막아!' : (motion === 'cross' ? '좋아, 받았다!' : '나이스 패스!'),
+            cap: ['빌드업 성공', `→ ${ZONE_NAMES[SCENARIOS[next].zone]}으로 전진!`] }
+        : { bg: next === 'shot' ? 'goal' : sc.bgType, tint: 'rgba(60, 5, 15, 0.62)', aura: team.aura + '99', fig: theirs(opp), side: 'L',
+            line: opp.cut, cap: [team.name, `${opp.name} #${opp.number}`] };
+      return {
+        ...m, motion, opp, res, sfx1: SFX[motion], attOk: ok,
+        A: ours(actor), D: theirs(opp), R: target && ours(target),
+        trail: actor.auraColor, shotColor: act === 'skill' ? actor.auraColor : 'rgba(255, 255, 255, 0.75)',
+        hit: { dribble: '쿵!', shoot: '팡!' }[motion] || '탁!', hitColor: '#fda4af'
+      };
+    }
+
+    // 수비 만화: 상대가 볼을 몰고 오고 우리 선수가 막는다
+    function defenseStory(m) {
+      const { act, ok, next, sc, actor, team } = m;
+      const carrier = team.players[sc.carrier], mate = team.players[1 - sc.carrier];
+      const motion = sc.keeper || act === 'block' || act === 'skill' ? sc.threat : 'dribble';
+      const nx = next !== 'goal' && SCENARIOS[next];
+      const res = ok
+        ? { bg: sc.bgType, tint: 'rgba(5, 25, 60, 0.55)', aura: actor.auraColor + '99', fig: ours(actor), side: 'R', line: actor.defLine,
+            cap: [sc.keeper ? '슈퍼 세이브!' : '볼 탈취!', `→ ${SQUAD[SCENARIOS[sc.win].actor].name}부터 역습 시작!`] }
+        : nx
+        ? { bg: nx.bgType, tint: 'rgba(60, 5, 15, 0.55)', aura: team.aura + '99', fig: theirs(team.players[nx.carrier]), side: 'L',
+            line: team.players[nx.carrier].cut, cap: ['돌파 허용', `→ ${nx.tag}까지 밀렸다!`] }
+        : { bg: 'goal', tint: 'rgba(120, 10, 30, 0.45)', aura: team.aura + 'aa', fig: theirs(carrier), side: 'L', line: carrier.goal, big: '실점…!', bigColor: '#fb7185' };
+      return {
+        ...m, motion, carrier, res, sfx1: DEF_SFX[act], attOk: !ok,
+        A: theirs(carrier), D: ours(actor), R: theirs(mate),
+        trail: team.aura, shotColor: team.aura,
+        hit: sc.keeper ? '팡!' : DEF_HIT[act], hitColor: '#7dd3fc'
+      };
+    }
+
+    function afterAttack({ ok, next, sc, actor, team, act, opp }) {
+      // 1) 빌드업 성공: 같은 공격이 다음 상황으로 이어진다
+      if (ok && next !== 'shot') {
+        const na = SQUAD[SCENARIOS[next].actor];
+        showResult('✅ 빌드업 성공!',
+          na === actor ? `${actor.name}이(가) 수비를 따돌리고 그대로 ${ZONE_NAMES[SCENARIOS[next].zone]}까지 전진합니다!`
+                       : `${actor.name} → ${na.name}! 볼이 ${ZONE_NAMES[SCENARIOS[next].zone]}으로 연결됩니다.`,
+          '다음 상황으로 이어집니다...');
+        state.step++;
+        setTimeout(() => showScenario(next), 900);
+        return;
+      }
+      // 2) 득점 → 상대 킥오프(중원)부터 수비
+      if (ok) {
+        state.myScore++;
+        shake(true);
+        showBanner(`${actor.name} #${actor.number}`, '⚽ GOAL!!');
+        showResult('⚽ 골!!',
+          act === 'skill'
+            ? `🔥 ${actor.name}의 [${actor.skillName}]이(가) 골망을 흔들었습니다! (+1점)`
+            : `${state.step}단계 빌드업 끝에 ${actor.name}의 마무리! 득점에 성공했습니다! (+1점)`,
+          '잠시 후 상대 공격이 시작됩니다. 수비를 준비하세요!');
+        setTimeout(() => nextPossession('d_mid'), 1600);
+        return;
+      }
+      // 3) 볼을 잃음 → 잃은 자리에서 상대 역습 (우리 골문 가까울수록 위험)
+      const lost = next === 'shot'
+        ? `🧤 ${opp.name}의 [${opp.skillName}]에 막혔습니다!`
+        : `🛡️ ${opp.name}에게 볼을 빼앗겼습니다!`;
+      const start = SCENARIOS[COUNTER_START[sc.zone]];
+      showResult('📢 공격 실패', `${lost} ${team.players[start.carrier].name}이(가) 곧바로 역습에 나섭니다!`,
+        `⚠️ ${start.tag}에서 수비 시작!`);
+      setTimeout(() => nextPossession(COUNTER_START[sc.zone]), 1600);
+    }
+
+    function afterDefense({ ok, next, sc, actor, team, carrier }) {
+      // 1) 볼 탈취 → 그 자리에서 우리 역습
+      if (ok) {
+        const lead = SQUAD[SCENARIOS[sc.win].actor];
+        showResult('🛡️ 수비 성공!',
+          sc.keeper ? `${actor.name}이(가) ${carrier.name}의 슈팅을 막아냈습니다! 곧바로 ${lead.name}부터 역습!`
+                    : `${actor.name}이(가) ${carrier.name}의 볼을 빼앗았습니다! 곧바로 ${lead.name}부터 역습!`,
+          '공격으로 전환합니다...');
+        setTimeout(() => nextPossession(sc.win), 1300);
+        return;
+      }
+      // 2) 뚫림 → 다음 수비 상황
+      if (next !== 'goal') {
+        const nx = SCENARIOS[next];
+        showResult('⚠️ 돌파 허용', `${carrier.name}이(가) ${actor.name}을(를) 뚫고 ${nx.tag}까지 밀고 들어옵니다!`, '다음 수비 상황으로 이어집니다...');
+        state.step++;
+        setTimeout(() => showScenario(next), 900);
+        return;
+      }
+      // 3) 실점 → 우리 킥오프
+      state.oppScore++;
+      shake(true);
+      drawOppAttack(carrier, team);
+      showBanner(`${team.name} ${carrier.name} #${carrier.number}`, `${carrier.skillName}!`, true);
+      showResult('⚠️ 실점', `${carrier.name}의 [${carrier.skillName}]! 골망이 흔들렸습니다... (상대 +1점)`,
+        '잠시 후 우리 공격으로 이어집니다...');
+      setTimeout(() => nextPossession('jw_build'), 1600);
+    }
+
+    function finishMatch() {
+      const stage = STAGES[state.stageIndex];
+      if (state.myScore > state.oppScore) {
+        state.dialogueMode = 'post';
+        state.dialogueIndex = 0;
+        showScreen('storyScreen');
+        renderDialogue();
+        return;
+      }
+      // 패배: 재도전 보너스 1PT
+      state.upgradePoints = 1;
+      document.getElementById('resultBannerTitle').textContent = `💦 아쉽게 패배했습니다 (${state.myScore} : ${state.oppScore})`;
+      document.getElementById('resultBannerDesc').textContent = '재도전 보너스 1 PT로 팀을 정비한 뒤 다시 승부하세요!';
+      const btn = document.getElementById('nextStageBtn');
+      btn.textContent = `🔁 ${stage.title} 재도전하기`;
+      btn.onclick = startMatch;
+      renderUpgradeUI();
+      showScreen('upgradeScreen');
+    }
+
+    // ==========================================
+    // 8. 승리 후 훈련 포인트 업그레이드
+    // ==========================================
+    function openUpgradeScreen() {
+      const btn = document.getElementById('nextStageBtn');
+      if (state.stageIndex === STAGES.length - 1) {
+        document.getElementById('resultBannerTitle').textContent = '🏆 세계 풋살 월드컵 우승! 전설이 된 FC 블리츠!';
+        document.getElementById('resultBannerDesc').textContent =
+          `동네 풋살장에서 시작해 세계 챔피언 ${STAGES[state.stageIndex].team.name}까지 꺾었습니다! (최종 스코어 ${state.myScore} : ${state.oppScore})`;
+        state.upgradePoints = 0;
+        clearProgress();
+        btn.textContent = '🔄 처음부터 다시 세계 제패 도전하기';
+        btn.onclick = () => {
+          state.stats = { ...BASE_STATS };
+          state.maxStamina = 100;
+          showContinueButton();
+          showScreen('titleScreen');
+        };
+      } else {
+        state.upgradePoints = 3;
+        document.getElementById('resultBannerTitle').textContent = `🎉 ${STAGES[state.stageIndex].title} 우승!`;
+        document.getElementById('resultBannerDesc').textContent = '획득한 3 포인트로 5인 스쿼드의 전술 능력을 강화하세요.';
+        btn.textContent = `⚽ ${STAGES[state.stageIndex + 1].title} 진출하기 ▶`;
+        btn.onclick = () => startStoryStage(state.stageIndex + 1);
+        saveProgress(state.stageIndex + 1);
+      }
+      renderUpgradeUI();
+      showScreen('upgradeScreen');
+    }
+
+    function renderUpgradeUI() {
+      document.getElementById('pointsLeft').textContent = state.upgradePoints;
+      const items = [
+        { key: 'shoot', label: '🔥 슈팅 (B.Y 필살기·슛)', val: state.stats.shoot },
+        { key: 'dribble', label: '⚡ 드리블 (H.Y 필살기·돌파)', val: state.stats.dribble },
+        { key: 'pass', label: '💠 패스/빌드업 (KIRA & J.W 필살기)', val: state.stats.pass },
+        { key: 'cross', label: '🎯 크로스 (JAY 롱스로 필살기)', val: state.stats.cross },
+        { key: 'defense', label: '🛡️ 수비 (태클·차단·선방, 수비 필살기)', val: state.stats.defense },
+        { key: 'stamina', label: '🔋 최대 스태미나 (+15)', val: state.maxStamina }
+      ];
+      document.getElementById('upgradeList').innerHTML = items.map(item => `
+        <div class="upgrade-item">
+          <div>
+            <div style="font-size:14px; font-weight:700;">${item.label}</div>
+            <div style="font-size:13px; color:#38bdf8;">현재 수치: ${item.val}</div>
+          </div>
+          <button class="btn-plus" ${state.upgradePoints <= 0 ? 'disabled' : ''} onclick="applyUpgrade('${item.key}')">+ 강화</button>
+        </div>`).join('');
+    }
+
+    function applyUpgrade(key) {
+      if (state.upgradePoints <= 0) return;
+      state.upgradePoints--;
+      if (key === 'stamina') state.maxStamina += 15;
+      else state.stats[key] += 5;
+      const sv = loadProgress();
+      saveProgress(sv ? sv.stage : state.stageIndex);
+      renderUpgradeUI();
+    }
+
+    // ==========================================
+    // 9. 진행 저장 (앱을 닫았다 열어도 이어하기): 다음에 할 스테이지·능력치·안 쓴 강화 포인트
+    // ==========================================
+    const SAVE_KEY = 'fc-blitz-save';
+
+    function saveProgress(stage) {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ stage, stats: state.stats, maxStamina: state.maxStamina, points: state.upgradePoints }));
+      } catch (e) { /* 저장소를 못 쓰는 환경이면 저장 없이 진행 */ }
+    }
+
+    function loadProgress() {
+      try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; }
+    }
+
+    function clearProgress() {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    }
+
+    function showContinueButton() {
+      const sv = loadProgress(), btn = document.getElementById('continueBtn');
+      const resumable = sv && STAGES[sv.stage] && (sv.stage > 0 || sv.points > 0);
+      btn.style.display = resumable ? 'block' : 'none';
+      if (resumable) btn.textContent = `▶ 이어하기 · ${STAGES[sv.stage].title}`;
+    }
+
+    function continueGame() {
+      const sv = loadProgress();
+      if (!sv || !STAGES[sv.stage]) return;
+      state.stats = { ...BASE_STATS, ...sv.stats };
+      state.maxStamina = sv.maxStamina || 100;
+      if (!(sv.points > 0)) { startStoryStage(sv.stage); return; }
+      // 강화 포인트를 다 쓰기 전에 닫았으면 강화 화면부터
+      state.stageIndex = sv.stage;
+      state.upgradePoints = sv.points;
+      document.getElementById('resultBannerTitle').textContent = '💪 훈련 이어하기';
+      document.getElementById('resultBannerDesc').textContent = '남은 포인트로 스쿼드를 강화한 뒤 다음 경기에 나가세요.';
+      const btn = document.getElementById('nextStageBtn');
+      btn.textContent = `⚽ ${STAGES[sv.stage].title} 출전하기 ▶`;
+      btn.onclick = () => startStoryStage(sv.stage);
+      renderUpgradeUI();
+      showScreen('upgradeScreen');
+    }
+
+    init();
+  </script>
+</body>
+</html>

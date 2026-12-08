@@ -1,0 +1,16 @@
+{
+  "name": "FC 블리츠 - 초차원 5:5 풋살 RPG",
+  "short_name": "FC 블리츠",
+  "description": "공격 빌드업과 수비를 직접 고르는 5:5 풋살 RPG",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#050811",
+  "theme_color": "#0b1222",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
