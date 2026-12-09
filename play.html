@@ -280,10 +280,15 @@
       };
       const upper = piece(0, 0, bw, bh);
       upper.getContext('2d').clearRect(lx0, cutY, lx1 - lx0, bh - cutY);
+      // 무릎 높이(키의 75%)에서 각 다리 픽셀의 가운데 x
+      const knee = Math.round(bh * 0.75), ov = Math.round(bh * 0.025);
+      const kneeX = (a, b) => { let s = 0, n = 0; for (let X = Math.round(a); X < b; X++) if (d[((y0 + knee) * W + x0 + X) * 4 + 3] >= 128) { s += X; n++; } return n ? s / n : (a + b) / 2; };
       return {
         w: bw, h: bh, full: piece(0, 0, bw, bh), upper, src: [src, sx, sy, sw, sh],
-        legL: piece(lx0, top, cx - lx0, bh - top), legR: piece(cx, top, lx1 - cx, bh - top),
-        pl: [cx - bw * 0.06, bh * 0.52], pr: [cx + bw * 0.06, bh * 0.52], fx: {}
+        // 다리 = [허벅지, 정강이] 두 조각 (무릎에서 살짝 겹쳐 꺾여도 틈이 안 보이게), kl·kr = 무릎 축
+        legL: [piece(lx0, top, cx - lx0, knee + ov - top), piece(lx0, knee - ov, cx - lx0, bh - knee + ov)],
+        legR: [piece(cx, top, lx1 - cx, knee + ov - top), piece(cx, knee - ov, lx1 - cx, bh - knee + ov)],
+        pl: [cx - bw * 0.06, bh * 0.52], pr: [cx + bw * 0.06, bh * 0.52], kl: [kneeX(lx0, cx), knee], kr: [kneeX(cx, lx1), knee], fx: {}
       };
     }
     function sprFx(spr, color, glow) {
@@ -1055,7 +1060,7 @@
       path3([[e, 8.5, 0], [e, 8.5, 2], [e, 11.5, 2], [e, 11.5, 0]]);
       ctx.stroke();
     }
-    function figure(p, q, rot, legs, tint) {
+    function figure(p, q, rot, legs, tint, gait) {
       const ctx = V.ctx, spr = p.spr, H = BODY_H * q.s;
       const bob = tint ? 0 : Math.abs(Math.sin(p.phase)) * 0.05 * H * p.run + Math.sin(V.time * 0.004 + p.seed) * 0.01 * H;
       ctx.save();
@@ -1079,11 +1084,23 @@
         ctx.drawImage(sprFx(spr, p.glow, true), ox - 12, oy - 12);
         ctx.globalAlpha = 1;
       }
-      [[spr.legL, spr.pl, legs[0]], [spr.legR, spr.pr, legs[1]]].forEach(([img, pv, ang]) => {
+      // 다리: 허벅지는 엉덩이 축, 정강이는 무릎 축으로 돌림. gait(0~1) = 달리기 정도
+      //   허벅지가 앞뒤로 흔들리는 동안 공중에 뜬 다리는 무릎이 접혀 뒤꿈치가 올라감 (앞뒤 움직임은 달리는 방향에 맞춰 화면에 투영)
+      const g = gait || 0, sp = Math.hypot(p.va, p.vl), hx = sp > 1e-9 ? p.vl / sp : 0, hz = sp > 1e-9 ? p.va / sp : 1;
+      const seg = (t, out) => { const F = Math.sin(t), x = F * hx * 0.5 + out, y = Math.max(0.45, Math.cos(t) - F * hz * 0.5); return [Math.atan2(-x, y), Math.hypot(x, y)]; };
+      [[spr.legL, spr.pl, spr.kl, legs[0], p.phase, -1], [spr.legR, spr.pr, spr.kr, legs[1], p.phase + Math.PI, 1]].forEach(([[th, sh], hp, kn, ang, ph, side]) => {
+        const thigh = 0.6 * g * Math.sin(ph), bend = g * (0.2 + 1.2 * Math.max(0, Math.cos(ph + 0.35)));
+        const [a1, s1] = seg(thigh, 0), [a2, s2] = seg(thigh - bend, side * 0.09 * bend); // 접힌 정강이는 살짝 바깥으로 → 앞에서 봐도 무릎이 꺾인 게 보임
         ctx.save();
-        ctx.translate(ox + pv[0], oy + pv[1]);
-        ctx.rotate(ang);
-        ctx.drawImage(img, -pv[0], -pv[1]);
+        ctx.translate(ox + hp[0], oy + hp[1]);
+        ctx.rotate(ang + a1);
+        ctx.scale(1, s1);
+        ctx.drawImage(th, -hp[0], -hp[1]);
+        ctx.translate(kn[0] - hp[0], kn[1] - hp[1]); // 허벅지 끝(무릎)으로
+        ctx.scale(1, 1 / s1);
+        ctx.rotate(a2 - a1);
+        ctx.scale(1, s2);
+        ctx.drawImage(sh, -kn[0], -kn[1]);
         ctx.restore();
       });
       ctx.drawImage(spr.upper, ox, oy);
@@ -1101,8 +1118,8 @@
         });
         ctx.globalAlpha = 1;
       }
-      const sw = Math.sin(p.phase) * 0.6 * p.run, ps = p.pose || [0, 0], w = p.pw;
-      figure(p, q, p.dr, [sw + (ps[0] - sw) * w, -sw + (ps[1] + sw) * w]);
+      const ps = p.pose || [0, 0], w = p.pw;
+      figure(p, q, p.dr, [ps[0] * w, ps[1] * w], null, p.run * (1 - w)); // 달리기(무릎 접힘) ↔ 동작 자세를 섞어서 그림
     }
     function drawBall(ctx, x, y, r, glow) {
       ctx.save();
