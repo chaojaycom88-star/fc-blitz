@@ -2244,12 +2244,13 @@
         ctx.globalAlpha = 1;
       }
       // 다리: 허벅지는 엉덩이 축, 정강이는 무릎 축으로 돌림. gait(0~1) = 달리기 정도
-      //   허벅지가 앞뒤로 흔들리는 동안 공중에 뜬 다리는 무릎이 접혀 뒤꿈치가 올라감 (앞뒤 움직임은 달리는 방향에 맞춰 화면에 투영)
+      //   허벅지는 달리는 방향으로 앞뒤로 흔들고(앞으로 더 많이 = 무릎을 앞으로 끌어올림, 화면에 투영), 공중에 뜬 다리는 무릎이 접혀 뒤꿈치가 엉덩이 쪽으로 올라감
+      //   그림이 정면이라 정강이를 옆으로 크게 돌리면 무릎이 옆·앞으로 꺾여 보임 → 무릎 뒤쪽으로만 조금 돌리고, 접힐수록 발이 들려 짧게
       const g = gait || 0, sp = Math.hypot(p.va, p.vl), hx = sp > 1e-9 ? p.vl / sp : 0, hz = sp > 1e-9 ? p.va / sp : 1;
-      const seg = (t, out) => { const F = Math.sin(t), x = F * hx * 0.5 + out, y = Math.max(0.45, Math.cos(t) - F * hz * 0.5); return [Math.atan2(-x, y), Math.hypot(x, y)]; };
-      [[spr.legL, spr.pl, spr.kl, legs[0], p.phase, -1], [spr.legR, spr.pr, spr.kr, legs[1], p.phase + Math.PI, 1]].forEach(([[th, sh], hp, kn, ang, ph, side]) => {
-        const thigh = 0.6 * g * Math.sin(ph), bend = g * (0.2 + 1.2 * Math.max(0, Math.cos(ph + 0.35)));
-        const [a1, s1] = seg(thigh, 0), [a2, s2] = seg(thigh - bend, side * 0.09 * bend); // 접힌 정강이는 살짝 바깥으로 → 앞에서 봐도 무릎이 꺾인 게 보임
+      [[spr.legL, spr.pl, spr.kl, legs[0], p.phase], [spr.legR, spr.pr, spr.kr, legs[1], p.phase + Math.PI]].forEach(([[th, sh], hp, kn, ang, ph]) => {
+        const t = g * (0.12 + 0.5 * Math.sin(ph)), F = Math.sin(t), x = F * hx * 0.35, y = Math.max(0.6, Math.cos(t) - F * hz * 0.5);
+        const bend = g * (0.15 + 1.25 * Math.max(0, Math.cos(ph + 0.35)));
+        const a1 = Math.atan2(-x, y), s1 = Math.hypot(x, y), a2 = a1 + bend * hx * 0.3, s2 = 1 - 0.4 * bend;
         ctx.save();
         ctx.translate(ox + hp[0], oy + hp[1]);
         ctx.rotate(ang + a1);
