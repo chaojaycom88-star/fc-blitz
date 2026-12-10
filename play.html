@@ -109,9 +109,9 @@
       <div class="keys">
         <b>이동</b> 화면 왼쪽을 누른 채 끌기 (키보드: 방향키 / WASD)<br>
         <b>공격</b> 패스 · 슛 · 개인기(드리블 돌파 판정) · 필살기<br>
-        <b>수비</b> 교체(공 가까운 선수로) · 태클 · 압박(누르고 있으면 따라붙기) · 필살기<br>
+        <b>수비</b> 교체(공 가까운 선수로, 연달아 누르면 다음 선수 · 골레이로까지) · 태클 · 압박(누르고 있으면 따라붙기) · 필살기<br>
         <b>키보드</b> Z 패스/교체 · X 슛/태클 · C 개인기/압박 · V 필살기<br>
-        <b>필살기</b> 게이지가 가득 차면 사용 (개인기 성공·볼 탈취로 빨리 참)
+        <b>필살기</b> 게이지가 가득 차면 사용. 공이 없으면 상대 공을 순간 탈취 (개인기 성공·볼 탈취로 빨리 참)
       </div>
       <button class="btn main" id="startBtn" disabled>불러오는 중…</button>
       <a class="btn ghost" href="./">← 원래 게임으로</a>
@@ -469,10 +469,10 @@
     function take(p) {
       const prev = ball.owner;
       Object.assign(ball, { owner: p, va: 0, vl: 0, vh: 0, pass: null, shot: null, trailColor: null });
-      if (p.gk) p.holdT = 1.1;
+      if (p.gk) p.holdT = p.side === 'us' ? 4 : 1.1; // 우리 골레이로는 직접 조작 (4초 안에 안 던지면 자동으로 패스)
       game.lastSide = p.side;
-      if (p.side === 'us' && !p.gk) setCtrl(p);
-      if (p.side === 'op' && (!game.ctrl || dist(game.ctrl, ball) > 6)) setCtrl(nearest(outfield('us'), ball)); // 수비: 멀리 있으면 볼 가까운 선수로 자동 교체
+      if (p.side === 'us') setCtrl(p);
+      if (p.side === 'op' && (!game.ctrl || dist(game.ctrl, ball) > 6) && !(game.t - (game.swT ?? -9) < 3)) setCtrl(nearest(outfield('us'), ball)); // 수비: 멀리 있으면 볼 가까운 선수로 자동 교체 (직접 교체한 뒤 3초는 그대로)
     }
     function steal(f, c, word) {
       take(f);
@@ -482,7 +482,7 @@
       if (f.side === 'us') addGauge(12);
       game.boost = null;
     }
-    function setCtrl(p) { if (p && !p.gk) game.ctrl = p; }
+    function setCtrl(p) { if (p) game.ctrl = p; }
     const addGauge = n => { game.gauge = clamp(game.gauge + n, 0, 100); };
 
     // ==========================================
@@ -511,26 +511,54 @@
       const r = bestReceiver(p, dir);
       if (!r) return;
       const b = useBoost('pass') + (STATS.pass - 75) * 0.6;
-      pass(p, r, { safe: clamp(b / 25, 0, 0.9) });
+      pass(p, r, { safe: clamp(b / 25, 0, 0.9), loft: p.gk && dist(p, r) > 12 ? 4 : 0 }); // 골레이로는 멀면 띄워서 던짐
     }
     function doShoot() {
       const p = game.ctrl, [, il] = inputVec();
       shoot(p, { aim: Math.abs(il) > 0.25 ? il : 0, boost: useBoost('shoot') });
     }
+    // 개인기 동작 (TRICK_T 초 동안): k(0~1), d = 볼을 빼는 쪽(화면 오른쪽 +1 / 왼쪽 -1)
+    //   legs = [화면 왼쪽 다리, 오른쪽 다리] 엉덩이 각도, rot = 몸 기울기, spin = 몸 돌기(가로로 뒤집어 그림), h = 뜀,
+    //   b = 볼 위치 [앞, 화면 오른쪽] m (발 앞 볼 자리 기준)
+    const TRICK_T = 0.5;
+    const outLeg = (d, x) => (d > 0 ? [0, -x] : [x, 0]); // d 쪽 다리를 바깥으로 x 만큼 (음수면 몸 안쪽으로)
+    const bell = k => Math.sin(Math.PI * clamp(k, 0, 1));
+    const ramp = (k, a, b) => smooth((k - a) / (b - a));
+    const TRICK_MOVE = {
+      // 솔 롤: 발바닥으로 볼을 굴려 옆으로 옮김
+      sole: (k, d) => ({ legs: outLeg(d, 0.55 * bell(k)), rot: d * 0.1 * bell(k), b: [-0.12 * bell(k), d * (-0.3 + 0.8 * ramp(k, 0.1, 0.9))] }),
+      // V턴: 볼을 뒤로 끌었다가 몸을 돌려 옆으로 치고 나감
+      vturn: (k, d) => ({ legs: outLeg(d, k < 0.5 ? 0.5 * bell(k * 2) : -0.35 * bell(k * 2 - 1)), spin: 1.1 * bell(k), b: [k < 0.5 ? -0.7 * ramp(k, 0, 0.5) : -0.7 + ramp(k, 0.5, 1), d * 0.6 * ramp(k, 0.5, 1)] }),
+      // 헛다리: 반대쪽으로 다리를 돌려 속이고 몸을 기울였다가 볼을 d 쪽으로
+      step: (k, d) => ({ legs: k < 0.6 ? outLeg(-d, 0.9 * bell(k / 0.6)) : outLeg(d, 0.5 * bell((k - 0.6) / 0.4)), rot: k < 0.6 ? -d * 0.2 * bell(k / 0.6) : d * 0.15 * bell((k - 0.6) / 0.4), b: [0.2 * ramp(k, 0.6, 1), d * 0.7 * ramp(k, 0.6, 1)] }),
+      // 라 크로케타: 살짝 뛰며 볼을 한 발에서 다른 발로 빠르게 옮김
+      croq: (k, d) => ({ legs: [0.3 * bell(k), -0.3 * bell(k)], h: 0.18 * bell(k), rot: d * 0.08 * bell(k), b: [0, d * (-0.3 + 0.8 * ramp(k, 0.25, 0.6))] }),
+      // 엘라스티코: 발 바깥쪽으로 볼을 밀었다가 같은 발로 반대쪽으로 확 끌어옴
+      elas: (k, d) => ({ legs: k < 0.45 ? outLeg(-d, 0.75 * bell(k / 0.45)) : outLeg(-d, -0.5 * bell((k - 0.45) / 0.55)), rot: k < 0.45 ? -d * 0.15 * bell(k / 0.45) : d * 0.2 * bell((k - 0.45) / 0.55), b: [0.1, k < 0.45 ? -d * 0.5 * ramp(k, 0, 0.45) : d * (-0.5 + 1.25 * ramp(k, 0.45, 0.8))] }),
+      // 마르세유 턴: 볼을 발밑에 두고 한 바퀴 돌기
+      mars: (k, d) => { const th = Math.PI * 2 * smooth(k); return { legs: [0.35 * Math.sin(th * 2), -0.35 * Math.sin(th * 2 + 1)], spin: th, b: [0.5 * (Math.cos(th) - 1), d * 0.5 * Math.sin(th)] }; }
+    };
+    // 개인기: 동작을 다 보여 준 뒤(TRICK_T) 성공·실패 판정. 그동안 볼은 못 뺏기고, 머리 위에 개인기 이름이 따라다님
     function doTrick() {
       const p = game.ctrl;
-      if (p.trickCD > 0) return;
-      const t = trickOf(p.slot), ok = Math.random() * 100 < t.pct;
+      if (p.trickCD > 0 || p.act) return;
+      const t = trickOf(p.slot), [, il] = inputVec();
       p.trickCD = 1.3;
+      p.trick = { ...t, ok: Math.random() * 100 < t.pct, d: Math.abs(il) > 0.2 ? Math.sign(il) : (Math.random() < 0.5 ? -1 : 1), t0: game.t };
+      p.safe = Math.max(p.safe, TRICK_T + 0.15);
+      setAct(p, 'trick', TRICK_T, p.trick.d);
+      slowmo(0.5, TRICK_T * 2000);
+    }
+    function trickEnd(p) {
+      const t = p.trick, ok = t.ok;
+      if (ball.owner !== p || game.mode !== 'play') return;
       game.stats.tricks[ok ? 0 : 1]++;
-      pop(`🎯 ${t.name} ${t.pct}%`, { a: p.a, l: p.l, h: 4.2 }, 18, '#facc15', { dur: 1100, rot: 0 });
-      slowmo(0.35, 420);
       const foes = outfield('op').filter(f => able(f) && dist(f, p) < 3.4);
       if (ok) {
         p.burst = 0.9; p.safe = 1.3; p.ghost = true;
         const [ia, il] = inputVec(), m = Math.hypot(ia, il);
-        const fa = m > 0.2 ? ia / m : Math.cos(p.face), fl = m > 0.2 ? il / m : Math.sin(p.face);
-        p.va = fa * 7.5; p.vl = fl * 7.5;
+        const fa = m > 0.2 ? ia / m : Math.cos(p.face), fl = m > 0.2 ? il / m : Math.sin(p.face) + t.d * 0.6, n = Math.hypot(fa, fl); // 조작이 없으면 볼을 뺀 쪽으로 비스듬히
+        p.va = fa / n * 7.5; p.vl = fl / n * 7.5;
         foes.forEach(f => { f.stun = 1.1; setAct(f, 'down', 1.0, f.l > p.l ? 1 : -1); pop('휙!', { a: f.a, l: f.l, h: 2 }, 20, '#e0f2fe'); });
         game.boost = { ...t.up, name: t.name };
         game.boostT = 4;
@@ -544,10 +572,13 @@
         else { kickBall(p, p.a + Math.cos(p.face) * 3, p.l + Math.sin(p.face) * 3 + (Math.random() - 0.5) * 3, 5); p.stun = 0.4; }
       }
     }
+    // 교체: 볼에 가까운 선수부터. 1.5초 안에 다시 누르면 그다음으로 가까운 선수 (골레이로 포함)
     function switchCtrl() {
-      const list = outfield('us').filter(p => p !== game.ctrl);
-      const target = ball.owner && ball.owner.side === 'op' ? ball.owner : ball;
-      setCtrl(nearest(list, target));
+      const target = ball.owner && ball.owner.side === 'op' ? ball.owner : ball, again = game.t - (game.swT ?? -9) < 1.5;
+      if (!again) game.swList = team('us').sort((x, y) => dist(x, target) - dist(y, target)); // 처음 누를 때 정한 순서로 돌아감
+      const list = game.swList, next = again ? list[(list.indexOf(game.ctrl) + 1) % list.length] : list.find(p => p !== game.ctrl);
+      game.swT = game.t;
+      setCtrl(next);
       pop('▼', { a: game.ctrl.a, l: game.ctrl.l, h: 3.1 }, 22, '#facc15', { dur: 500, rot: 0 });
     }
     function doTackle() {
@@ -560,27 +591,31 @@
       setAct(p, 'slide', 0.5, Math.sin(ang) >= 0 ? 1 : -1);
       pop('슈팍!', { a: p.a, l: p.l, h: 2 }, 22, '#7dd3fc');
     }
-    // 필살기: 볼이 있으면 선수별 필살기(슛·돌파·킬패스), 없으면 가까운 상대 볼 탈취
+    // 필살기: 볼이 있으면 선수별 필살기(슛·돌파·킬패스), 없으면 상대 볼(거리 상관없이)이나 굴러가는 볼 탈취
     function skillReady() {
       if (game.gauge < 100 || !game.ctrl) return false;
       if (hasBall()) return true;
       const c = ball.owner;
-      return !!(c && c.side === 'op' && dist(c, game.ctrl) < 5.5);
+      if (c) return c.side === 'op' && !c.gk;
+      return !ball.shot && !(ball.pass && ball.pass.from.side === 'us');
     }
     function doSkill() {
-      if (!skillReady()) return;
+      if (!skillReady()) {
+        if (game.ctrl) pop(game.gauge < 100 ? `필살기 게이지 ${Math.floor(game.gauge)}%` : '지금은 필살기를 쓸 수 없어요', null, 18, '#fde68a', { screen: true, dur: 800, rot: 0, dy: 0.14 });
+        return;
+      }
       const p = game.ctrl, own = hasBall(), sq = SQUAD[p.slot];
       game.gauge = 0;
       p.glow = sq.aura;
       const seq = own ? motionSeq(p.slot, 'skill') : motionSeq(p.slot, 'defskill', 'tackle');
       cutIn(p, `${sq.name} #${sq.number} · 필살기`, own ? sq.skill : sq.defSkill, seq, () => {
         setTimeout(() => { p.glow = null; }, 1600);
-        if (!own) { // 수비 필살기: 순간 이동처럼 달라붙어 볼 탈취
-          const c = ball.owner;
-          if (!c || c.side !== 'op') return;
-          p.a = c.a + (p.a - c.a) * 0.2; p.l = c.l + (p.l - c.l) * 0.2;
-          steal(p, c, '탈취!!');
-          c.stun = 1.2;
+        if (!own) { // 수비 필살기: 순간 이동처럼 달라붙어 볼 탈취 (굴러가는 볼이면 낚아챔)
+          const c = ball.owner, t = c || ball, d = dist(p, t) || 1;
+          if (c && c.side !== 'op') return;
+          p.a = t.a + (p.a - t.a) / d * 0.7; p.l = t.l + (p.l - t.l) / d * 0.7;
+          if (c) { steal(p, c, '탈취!!'); c.stun = 1.2; }
+          else { take(p); hit({ a: p.a, l: p.l }, '낚아챘다!!', '#7dd3fc'); }
           burst({ a: p.a, l: p.l, h: 0.8 }, 20, sq.aura);
           return;
         }
@@ -691,7 +726,7 @@
         p.stun -= dt; p.burst -= dt; p.safe -= dt; p.trickCD -= dt;
         if (p.burst <= 0 && p.ghost && p.glow == null) p.ghost = false;
         let dv;
-        if (p.act === 'slide' || p.act === 'down' || p.act === 'dive' || p.stun > 0) dv = null;
+        if (p.act === 'slide' || p.act === 'down' || p.act === 'dive' || p.act === 'trick' || p.stun > 0) dv = null;
         else if (p === c && game.mode === 'play' && (steering || ball.owner === p || (ball.pass && ball.pass.to === p))) {
           const vmax = (ball.owner === p ? 5.3 : 6.3) * (p.burst > 0 ? 1.45 : 1);
           if (Math.hypot(ia0, il0) > 0.12) dv = [ia0 * vmax, il0 * vmax];
@@ -699,6 +734,11 @@
           else if (!ball.owner && !ball.shot) dv = seek(p, intercept(p, vmax), vmax);
           else dv = [0, 0];
         } else dv = game.mode === 'play' ? aiDesired(p, dt, rl) : [0, 0];
+        // 직접 조작하는 골레이로가 볼을 4초 넘게 들고 있으면 자동으로 패스
+        if (p === c && p.gk && ball.owner === p && game.mode === 'play' && (p.holdT -= dt) <= 0) {
+          const r = bestReceiver(p, [p.side === 'us' ? 1 : -1, 0]);
+          if (r) pass(p, r, { loft: dist(p, r) > 12 ? 4 : 1.5 }); else p.holdT = 0.5;
+        }
         stepAct(p, dt);
         if (dv) {
           const k = 1 - Math.exp(-dt * (ball.owner === p ? 7 : 9));
@@ -707,6 +747,7 @@
         else if (p.act === 'slide') { const f = Math.exp(-dt * 2.2); p.va *= f; p.vl *= f; }
         p.a = clamp(p.a + p.va * dt, -0.4, LEN + 0.4);
         p.l = clamp(p.l + p.vl * dt, 0.3, WID - 0.3);
+        if (p.gk && ball.owner === p) p.a = p.side === 'us' ? Math.min(p.a, 5.5) : Math.max(p.a, LEN - 5.5); // 볼을 든 골레이로는 페널티 구역 안에서만
         const sp = Math.hypot(p.va, p.vl);
         if (sp > 0.4 && p.act !== 'slide') { const ta = Math.atan2(p.vl, p.va), d = Math.atan2(Math.sin(ta - p.face), Math.cos(ta - p.face)); p.face += d * Math.min(1, dt * 10); }
       }
@@ -721,10 +762,13 @@
 
     // 동작(킥·슬라이딩·넘어짐·다이빙) 진행: 다리 자세·몸 기울기·높이
     function stepAct(p, dt) {
-      if (!p.act) { p.legs = null; p.rot = 0; p.h = 0; return; }
+      if (!p.act) { p.legs = null; p.rot = 0; p.h = 0; p.spin = 0; p.tb = null; return; }
       p.actT += dt;
       const k = p.actT / p.actDur, s = p.actS;
-      if (p.act === 'kick') { p.legs = k < 0.45 ? [0.8 * s, -0.1] : [-1.05 * s, 0.15]; p.rot = 0; }
+      if (p.act === 'trick') {
+        const m = TRICK_MOVE[p.trick.id](Math.min(1, k), s);
+        p.legs = m.legs; p.rot = m.rot || 0; p.h = m.h || 0; p.spin = m.spin || 0; p.tb = m.b;
+      } else if (p.act === 'kick') { p.legs = k < 0.45 ? [0.8 * s, -0.1] : [-1.05 * s, 0.15]; p.rot = 0; }
       else if (p.act === 'slide') {
         p.legs = [1.1, 0.6]; p.rot = s * 1.15 * Math.min(1, k * 4);
         // 슬라이딩 태클: 볼 가진 상대 발밑을 지나가면 판정 (한 번)
@@ -744,8 +788,12 @@
       }
       if (p.actT >= p.actDur) {
         const was = p.act;
-        p.act = null; p.legs = null; p.rot = 0; p.h = 0; p.dive = null;
+        if (p.tb && ball.owner === p) { // 개인기로 옮긴 볼 자리에서 발 앞으로 부드럽게 돌아오게
+          ball.off[0] += Math.cos(p.face) * p.tb[0]; ball.off[1] += Math.sin(p.face) * p.tb[0] + p.tb[1];
+        }
+        p.act = null; p.legs = null; p.rot = 0; p.h = 0; p.dive = null; p.spin = 0; p.tb = null;
         if (was === 'slide' && p.stun <= 0) { setAct(p, 'down', 0.45, s); } // 미끄러진 뒤 일어나기
+        if (was === 'trick') trickEnd(p);
       }
     }
 
@@ -755,8 +803,8 @@
       if (o) {
         const ta = o.face, turn = Math.atan2(Math.sin(ta - b.ang), Math.cos(ta - b.ang));
         b.ang += turn * (1 - Math.exp(-dt * 11));
-        const r = 0.5 + 0.2 * Math.abs(Math.sin(o.phase * 0.5)) * o.run;
-        const a = o.a + Math.cos(b.ang) * r, l = o.l + Math.sin(b.ang) * r;
+        const r = 0.5 + 0.2 * Math.abs(Math.sin(o.phase * 0.5)) * o.run, tb = o.tb || [0, 0]; // tb: 개인기 동작으로 옮긴 볼 자리
+        const a = o.a + Math.cos(b.ang) * r + Math.cos(o.face) * tb[0], l = o.l + Math.sin(b.ang) * r + Math.sin(o.face) * tb[0] + tb[1];
         if (b.held !== o) { b.held = o; b.off = [b.a - a, b.l - l, b.h]; }
         const f = Math.exp(-dt * 9);
         b.off = b.off.map(v => v * f);
@@ -877,7 +925,6 @@
       k.a = ownA(side) + (side === 'us' ? 0.9 : -0.9); k.l = WID / 2; k.act = null; k.rot = 0; k.h = 0;
       Object.assign(ball, { a: k.a, l: k.l, h: 0, va: 0, vl: 0, vh: 0, trail: [], trailColor: null });
       take(k);
-      k.holdT = 1.0;
       for (const p of team(other(side))) { // 상대 선수는 페널티 구역(6m) 밖으로
         const da = p.a - ownA(side), dl = p.l - WID / 2, d = Math.hypot(da, dl);
         if (d < 6.5) { p.a = ownA(side) + da / (d || 1) * 6.5; p.l = WID / 2 + dl / (d || 1) * 6.5; }
@@ -1068,6 +1115,7 @@
       ctx.translate(0, -H * 0.45);
       ctx.rotate(rot);
       ctx.translate(0, H * 0.45);
+      if (p.spin) ctx.scale(Math.cos(p.spin), 1); // 몸 돌기(마르세유 턴 등): 그림을 가로로 좁혔다 뒤집어 도는 것처럼
       if (!spr) {
         ctx.fillStyle = p.side === 'us' ? '#1e3a8a' : OPP.kit;
         ctx.beginPath(); ctx.roundRect(-H * 0.17, -H * 0.8, H * 0.34, H * 0.8, H * 0.08); ctx.fill();
@@ -1184,6 +1232,20 @@
           const cr = r * 0.62, cx = x + r * 0.95, cy = y - r * 0.7;
           ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.roundRect(cx - cr, cy - cr, cr * 2, cr * 2, cr * 0.4); ctx.fill();
           ctx.fillStyle = '#090d16'; ctx.font = `900 ${Math.round(cr * 1.5)}px sans-serif`; ctx.fillText('C', cx, cy + 0.5);
+        }
+        const tk = p.trick ? game.t - p.trick.t0 : 99;
+        if (tk < TRICK_T + 0.7) { // 개인기 이름표: 동작하는 동안 머리 위에 따라다니고, 판정 뒤엔 성공(초록)·실패(빨강) 색
+          const fs2 = Math.round(14 * V.U), txt = `🎯 ${p.trick.name}`, z = 1 + 0.35 * Math.max(0, 1 - tk / 0.12), done = tk >= TRICK_T;
+          ctx.save();
+          ctx.translate(x, y - r - fs2 * 2.9); ctx.scale(z, z);
+          ctx.globalAlpha = clamp((TRICK_T + 0.7 - tk) / 0.25, 0, 1);
+          ctx.font = `900 ${fs2}px sans-serif`;
+          const tw2 = ctx.measureText(txt).width + 18;
+          ctx.fillStyle = !done ? 'rgba(234, 179, 8, 0.96)' : p.trick.ok ? 'rgba(22, 163, 74, 0.96)' : 'rgba(220, 38, 38, 0.96)';
+          ctx.strokeStyle = '#fff7ed'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-tw2 / 2, -fs2 * 0.85, tw2, fs2 * 1.7, fs2 * 0.85); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = done ? '#fff' : '#1c1917'; ctx.fillText(txt, 0, 0.5);
+          ctx.restore();
         }
         if (p !== c && p !== ball.owner) continue;
         const label = p === c ? `▼ ${p.name}` : (p.name || `#${p.num}`), fs = Math.round(11 * V.U);
@@ -1446,10 +1508,11 @@
 
     // 카메라: 우리 골문 쪽 위에서 볼을 따라감 (세로 화면은 더 높이·멀리)
     function stepCamera(rdt) {
-      const c = V.cam, pr = V.h > V.w ? CAM.portrait : CAM.land, f = ball;
-      const fa = clamp(f.a, 3, LEN - 6);
-      const eye = [(f.l - WID / 2) * 0.5, pr.height, fa - pr.back - LEN / 2];
-      const tgt = [(f.l - WID / 2) * 0.75, 0, fa + pr.ahead - LEN / 2];
+      // 볼을 따라가되, 조작 선수(골레이로 등)가 볼보다 한참 뒤에 있으면 그 선수까지 화면에 들어오게 당김
+      const c = V.cam, pr = V.h > V.w ? CAM.portrait : CAM.land, me = game.ctrl, back = me && me.a + 2 < ball.a;
+      const fa = clamp(back ? me.a + 2 : ball.a, 2, LEN - 6), fl = back ? (ball.l + me.l) / 2 : ball.l;
+      const eye = [(fl - WID / 2) * 0.5, pr.height, fa - pr.back - LEN / 2];
+      const tgt = [(fl - WID / 2) * 0.75, 0, fa + pr.ahead - LEN / 2];
       const w = 5, s = rdt / 1000, ex = Math.exp(-w * s), snap = V.snap;
       V.snap = false;
       const follow = (x, v, t) => {
@@ -1522,7 +1585,7 @@
       }
       $('b1').innerHTML = own ? '패스' : '교체';
       $('b2').innerHTML = own ? '슛' : '태클';
-      $('b3').innerHTML = own ? `개인기<small>${t ? t.pct + '%' : ''}</small>` : '압박<small>누르기</small>';
+      $('b3').innerHTML = own ? (c.gk ? '개인기<small>GK ✕</small>' : `개인기<small>${t ? t.pct + '%' : ''}</small>`) : '압박<small>누르기</small>';
       $('b4fill').style.height = `${game.gauge}%`;
       $('b4').classList.toggle('ready', ready);
       $('b4').innerHTML = `<span class="fill" id="b4fill" style="height:${game.gauge}%"></span>필살기<small>${ready ? '사용!' : Math.floor(game.gauge) + '%'}</small>`;
@@ -1585,11 +1648,11 @@
       document.addEventListener('visibilitychange', () => { if (document.hidden && game.mode !== 'start' && game.mode !== 'over' && !game.paused) togglePause(); });
     }
     function act(btn) {
-      if (game.mode !== 'play' || game.paused || !game.ctrl) return;
+      if (game.mode !== 'play' || game.paused || !game.ctrl || game.ctrl.act === 'trick') return;
       const own = hasBall();
       if (btn === 'b1') own ? doPass() : switchCtrl();
       else if (btn === 'b2') own ? doShoot() : doTackle();
-      else if (btn === 'b3') { if (own) doTrick(); }
+      else if (btn === 'b3') { if (own && !game.ctrl.gk) doTrick(); }
       else if (btn === 'b4') doSkill();
     }
     function togglePause() {
