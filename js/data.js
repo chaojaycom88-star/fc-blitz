@@ -229,11 +229,11 @@ FB.load = () => {
     const old = read('fc-blitz-setup') || {};
     FB.save = f;
     if (old.team) f.team = FB.clean(old.team, 12);
-    if (old.country) f.country = FB.clean(old.country, 10);
     if (old.region) f.region = FB.clean(old.region, 10);
     if (FB.SQUAD[old.captain]) f.captain = old.captain;
     FB.SLOTS.forEach(k => { const n = FB.clean(old.names && old.names[k], 8); if (n) f.names[k] = n; });
   }
+  FB.save.country = '대한민국'; // 이야기와 국가대표 유니폼이 한국 팀 기준이라 나라는 고정
   return FB.save;
 };
 FB.store = () => { try { localStorage.setItem(KEY, JSON.stringify(FB.save)); } catch (e) { /* 저장 불가 환경 */ } };
