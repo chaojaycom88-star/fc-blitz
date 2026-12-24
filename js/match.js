@@ -70,7 +70,7 @@ FB.createMatch = cfg => {
   M.aimReceiver = () => { const p = M.ctrl; return p && b.owner === p ? receiver(p, M.input.x, M.input.z) : null; };
   function pass(p, q, o = {}) {
     p.h = Math.atan2(q.x - p.x, q.z - p.z); emit('windup', { p, q, kind: o.lob ? 'lob' : 'pass' });
-    if (o.quick) { act(p, 'pass', R() < .5); p.at = .1; doPass(p, q, o); } else swing(p, p.gk ? 'throw' : o.lob ? 'cross' : 'pass', R() < .5, p.gk ? .12 : o.lob ? .1 : .05, () => doPass(p, q, o));
+    if (o.quick) { act(p, 'pass', FB.lefty(p.slot)); p.at = .1; doPass(p, q, o); } else swing(p, p.gk ? 'throw' : o.lob ? 'cross' : 'pass', FB.lefty(p.slot), p.gk ? .12 : o.lob ? .1 : .05, () => doPass(p, q, o));
   }
   function doPass(p, q, o) {
     const d0 = dist(p, q), v = 9.5 + d0 * .55; let T = d0 / v;
@@ -94,7 +94,7 @@ FB.createMatch = cfg => {
   // 슛: power 0~1.15, ax = 좌우 겨냥 -1~1. 초록 구간(.72~.9) = PERFECT
   function shoot(p, o = {}) {
     p.h = Math.atan2((o.ax || 0) * 1.5 - p.x, goalZ(p) - p.z); emit('windup', { p, kind: 'shoot' });
-    if (o.quick) { act(p, o.head ? 'header' : 'kick', p.slot === 'BY'); p.at = p.ad * .4; doShoot(p, o); } else swing(p, o.head ? 'header' : o.super ? 'super' : 'kick', p.slot === 'BY', o.super ? .2 : .08, () => doShoot(p, o));
+    if (o.quick) { act(p, o.head ? 'header' : 'kick', FB.lefty(p.slot)); p.at = p.ad * .4; doShoot(p, o); } else swing(p, o.head ? 'header' : o.super ? 'super' : 'kick', FB.lefty(p.slot), o.super ? .2 : .08, () => doShoot(p, o));
   }
   function doShoot(p, o) {
     const gz = goalZ(p), gk = gkOf(other(p.side)), pw = o.power ?? .8, d = hyp(p.x, gz - p.z), perfect = o.perfect ?? (pw >= .72 && pw <= .9);
@@ -455,7 +455,8 @@ FB.createMatch = cfg => {
       const k = clamp(o.spd / 5, 0, 1), tap = Math.max(0, Math.cos(o.ph * 2)), u0 = ((o.ph / Math.PI) % 1 + 1) % 1; let fw = .44 + (.34 + (o.sprint ? .34 : 0)) * k * Math.sin(Math.PI * Math.pow(u0, .6)), sd = Math.cos(o.ph) * .13 * k;
       if (o.gk) { fw = .3; }
       if (o.trick && !o.trick.done) { const u = o.at / o.trick.go, S = o.trick.side, id = o.trick.id; [fw, sd] = { step: [.45, .05 * S], sole: [.4 - .1 * Math.sin(u * 3), S * (.25 * u - .1)], vturn: [.55 - .75 * u, .1 * S], croq: [.4, S * (.45 * u - .22)], elas: [.45, u < .6 ? -S * .5 * u : S * (.9 * (u - .6) - .3)], mars: [.4 * Math.cos(u * 5), .35 * Math.sin(u * 5) * S] }[id]; }
-      const h = o.h, tx = o.x + Math.sin(h) * fw + Math.cos(h) * sd, tz = o.z + Math.cos(h) * fw - Math.sin(h) * sd, a = 1 - Math.exp(-dt * 20), ty = o.gk && !o.act ? 1.05 : o.gk ? 1.5 : .2 + (o.trick ? 0 : .03 * tap * k);
+      let up = 0; const ct = o.wind && FB.CONTACT && FB.CONTACT[o.act]; if (ct) { fw = ct[2]; sd = ct[0] * (o.flip ? 1 : -1); up = (ct[1] - .2) * clamp(1 - o.wind.t / .24, 0, 1); } // 차기 직전: 볼이 차는 발 앞에 놓인다
+      const h = o.h, tx = o.x + Math.sin(h) * fw + Math.cos(h) * sd, tz = o.z + Math.cos(h) * fw - Math.sin(h) * sd, a = 1 - Math.exp(-dt * 20), ty = o.gk && !o.act ? 1.05 : o.gk ? 1.5 : .2 + up + (o.trick || ct ? 0 : .03 * tap * k);
       const px = b.x, pz = b.z; b.x += (tx - b.x) * a; b.z += (tz - b.z) * a; b.y += (ty - b.y) * a; b.vx = (b.x - px) / dt * .2; b.vz = (b.z - pz) / dt * .2; b.vy = 0; b.spin = o.spd * 3;
       if (tap > .97 && k > .3 && !o.tapd) { o.tapd = true; emit('tap', { p: o }); } else if (tap < .5) o.tapd = false;
       return;

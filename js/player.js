@@ -25,9 +25,9 @@ FB.REST = REST;
 const KIND = { skin: 1, hand: 1, palm: 1, face: 3, hair: 2, helm: 4, gog: 4, white: 5, iris: 5, hi: 5, line: 5, lash: 5, brow: 5, mouth: 1 };
 const geoCache = {};
 // 옷깃: 목둘레를 감싸는 띠 (모델의 목과 상의 사이 이음매를 덮음)
-const COLLAR = (() => { const n = 28, P = [], N = [], U = [], I = []; const R3 = [[1.42, -.022, .96], [1.36, -.006, .8], [1.06, .012, .52], [.93, .03, .12], [.86, .03, .04]];
+const COLLAR = (() => { const n = 28, P = [], N = [], U = [], I = []; const R3 = [[1.42, -.022, .96], [1.36, -.006, .8], [1.06, .012, .52], [.93, .03, .12], [.86, .03, .04], [.7, .004, .04], [.55, -.05, .04]];
   for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), y = 1.386 - .026 * Math.max(0, c) ** 2 - .012 * Math.max(0, -c) ** 2; R3.forEach(([r, dy, v], j) => { const f = j < 2 ? .74 + .26 * Math.abs(s) : 1; P.push(s * .06 * r * f, y + dy * (j < 2 ? 1 + .6 * Math.abs(s) : 1), -.004 + c * (c > 0 ? .056 : .05) * r * f); const m = Math.hypot(s, .7, c); N.push(s / m, (j < 2 ? .7 : .25) / m, c / m); U.push((964 + 56 * (i / n)) / 1024, 1 - (514 + 60 * v) / 1024); }); }
-  for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j; I.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } return { P, N, U, I, n: P.length / 3, bone: 1, k: 0, ol: .8 }; })();
+  for (let i = 0; i < n; i++) for (let j = 0; j < 6; j++) { const a = i * 7 + j; I.push(a, a + 7, a + 1, a + 1, a + 7, a + 8); } return { P, N, U, I, n: P.length / 3, bone: 1, k: 0, ol: .8 }; })();
 // 골레이로 헤드기어: 도톰한 쿠션 조각, 구멍 난 귀 보호대, 턱끈 (원화의 스크럼캡). 쿠션 사이 홈까지의 거리로 두께와 그림을 함께 만든다
 const DEG = Math.PI / 180, GEAR = {
   d(a, y) { // a = 정면에서 돌아간 각도(0~180), y = 높이 → 가장 가까운 홈까지 거리(m)
@@ -56,26 +56,54 @@ const drawGear = (x, X, Y, kit, Z) => { // 헤드기어 그림 (홈 · 구멍 ·
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const a = (i + .5) / S * 180, y = 1.66 - (j + .5) / S * .25, d = GEAR.d(a, y), e = y - GEAR.edge(a); let q = base; if (d < .0021 || e < .0035 || GEAR.hole(a, y)) q = ink; else if (d < .0045 || e < .0055) q = sh; else if (d < .0066 && GEAR.d(a, y + .002) < d) q = hi; const o = (j * S + i) * 4; im.data[o] = q[0]; im.data[o + 1] = q[1]; im.data[o + 2] = q[2]; im.data[o + 3] = 255; }
   g.putImageData(im, 0, 0); x.drawImage(c, X, Y, 256, 256);
 };
-const eyeUp = (x, y, z, q) => { const cx = Math.sign(x) * .0285, dx = x - cx, dy = y - 1.4965, r = Math.hypot(dx * .8, dy) / .034; if (r >= 1 || z < .05) return; const f = (1 - r * r) ** 2; q[0] = x + dx * .16 * f; q[1] = y + dy * .42 * f; }, EYE = { face: 1, white: 1, iris: 1, hi: 1, line: 1, lash: 1 }, eq = [0, 0]; // 만화처럼 눈을 크게
-function geometry(o) { // 머리 모양·골레이로 여부별로 조각을 합침
-  const key = [o.body, !!o.goggles].join(); if (geoCache[key]) return geoCache[key];
-  const gk = o.body === 'JAY', ps = D.parts.filter(p => (p.hair ? p.hair === o.body : p.k === 'helm' ? false : p.k === 'gog' ? o.goggles : p.k === 'hand' ? !gk : p.k === 'palm' ? gk : true)), ex = gk ? [COLLAR, ...HELM] : [COLLAR], n = ps.concat(ex).reduce((s, p) => s + p.n, 0), c = ps.reduce((s, p) => s + p.c, ex.reduce((s, p) => s + p.I.length, 0));
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), Jn = new Uint8Array(n * 4), W = new Uint8Array(n * 4), K = new Float32Array(n * 2), I = new Uint16Array(c), morph = []; let v = 0, ii = 0;
-  for (const p of ps) {
-    const a = new Int16Array(bin, p.p, p.n * 3), b = new Int8Array(bin, p.nn, p.n * 3), u = new Uint16Array(bin, p.uv, p.n * 2), ix = new Uint16Array(bin, p.i, p.c);
-    Jn.set(new Uint8Array(bin, p.j, p.n * 4), v * 4); W.set(new Uint8Array(bin, p.w, p.n * 4), v * 4);
-    for (let i = 0; i < p.n; i++) {
-      let x = a[i * 3] / 16000, y = a[i * 3 + 1] / 16000, z = a[i * 3 + 2] / 16000, s = 0, uu = u[i * 2] / 65535, vv = u[i * 2 + 1] / 65535, k = KIND[p.k] || 0; const nx = b[i * 3] / 127, ny = b[i * 3 + 1] / 127, nz = b[i * 3 + 2] / 127;
-      if (gk && (p.k === 'palm' || p.k === 'skin' && Math.abs(x) > .2)) { const h = p.k === 'palm' || Math.abs(x) > .5; s = h ? .013 : .004; k = 0; uu = (h ? 928 : 992) / 1024; vv = 608 / 1024; if (p.k === 'palm') { const hx = Math.sign(x) * (J.hL[0]); x = hx + (x - hx) * 1.12; z = J.hL[2] + (z - J.hL[2]) * 1.2; } }
-      if (gk && p.k === 'skin' && y < .75 && y > .4) { k = 0; s = .003; uu = 992 / 1024; vv = 608 / 1024; }
-      if (p.hair === 'JAY') { const r = Math.hypot(x, z + .004), t = clamp((y - 1.445) / .02, 0, 1), m = z > 0 ? .074 : .086, f = r > m ? 1 + (m / r - 1) * t : 1; x *= f; z = (z + .004) * f - .004; if (y > 1.6) y = 1.6; if (z > .02) y = Math.max(y, 1.55); } // 헤드기어 속 머리카락은 눌러 숨긴다
-      if (EYE[p.k]) { eq[0] = x; eq[1] = y; eyeUp(x, y, z, eq); x = eq[0]; y = eq[1]; }
-      const q = (v + i) * 3; P[q] = x + nx * s; P[q + 1] = y + ny * s; P[q + 2] = z + nz * s; N[q] = nx; N[q + 1] = ny; N[q + 2] = nz; U[(v + i) * 2] = uu; U[(v + i) * 2 + 1] = 1 - vv; K[(v + i) * 2] = k; K[(v + i) * 2 + 1] = p.ol;
-    }
-    for (let i = 0; i < p.c; i++) I[ii + i] = ix[i] + v;
-    if (p.t) morph.push({ v, n: p.n, t: Object.fromEntries(Object.entries(p.t).map(([k, off]) => [k, new Int16Array(bin, off, p.n * 3)])) });
-    v += p.n; ii += p.c;
+const eyeUp = (x, y, z, q) => { const cx = Math.sign(x) * .0285, dx = x - cx, dy = y - 1.4965, r = Math.hypot(dx * .8, dy) / .034; if (r >= 1 || z < .05) return; const f = (1 - r * r) ** 2; q[0] = x + dx * .14 * f; q[1] = y + (dy * .30 + (Math.abs(x) - .0285) * .13) * f; }, EYE = { face: 1, white: 1, iris: 1, hi: 1, line: 1, lash: 1 }, eq = [0, 0]; // 만화처럼 눈을 크게
+// 면을 매끄럽게 쪼갠다: 법선이 이루는 곡면 위로 새 정점을 밀어내므로 윤곽과 그림자가 둥글어진다
+function refine(q) {
+  const { P, N, U, Jn, W, K } = q, I = q.I, n = P.length / 3, mid = new Map(), out = [], np = [], nn = [], nu = [], nj = [], nw = [], nk = [];
+  const mp = (a, b) => { const key = a < b ? a * 65536 + b : b * 65536 + a; if (mid.has(key)) return mid.get(key); const A = a * 3, B = b * 3, m = [0, 1, 2].map(i => (P[A + i] + P[B + i]) / 2); let da = 0, db = 0; for (let i = 0; i < 3; i++) { da += (m[i] - P[A + i]) * N[A + i]; db += (m[i] - P[B + i]) * N[B + i]; }
+    for (let i = 0; i < 3; i++) np.push(m[i] - (da * N[A + i] + db * N[B + i]) * .5 * .8); const v = [0, 1, 2].map(i => N[A + i] + N[B + i]), l = Math.hypot(...v) || 1; nn.push(v[0] / l, v[1] / l, v[2] / l); nu.push((U[a * 2] + U[b * 2]) / 2, (U[a * 2 + 1] + U[b * 2 + 1]) / 2); nk.push(K[a * 2], (K[a * 2 + 1] + K[b * 2 + 1]) / 2);
+    const w = {}; for (const c of [a, b]) for (let i = 0; i < 4; i++) w[Jn[c * 4 + i]] = (w[Jn[c * 4 + i]] || 0) + W[c * 4 + i]; const e = Object.entries(w).sort((x, y) => y[1] - x[1]).slice(0, 4), t = e.reduce((s, x) => s + x[1], 0) || 1; let left = 255; for (let i = 0; i < 4; i++) { const x = e[i]; nj.push(x ? +x[0] : 0); const v2 = x ? (i === e.length - 1 ? left : Math.min(left, Math.round(x[1] / t * 255))) : 0; nw.push(v2); left -= v2; }
+    const id = n + mid.size; mid.set(key, id); return id; };
+  for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]], x = mp(a, b), y = mp(b, c), z = mp(c, a); out.push(a, x, z, x, b, y, z, y, c, x, y, z); }
+  const cat = (A, B, C) => { const r = new C(A.length + B.length); r.set(A); r.set(B, A.length); return r; }; return { P: cat(P, np, Float32Array), N: cat(N, nn, Float32Array), U: cat(U, nu, Float32Array), Jn: cat(Jn, nj, Uint8Array), W: cat(W, nw, Uint8Array), K: cat(K, nk, Float32Array), I: out };
+}
+function weldNormals(q, it) { // 이음매를 이어 붙인 법선을 새로 구하고 살짝 펴서, 만화 그림자가 각지지 않게
+  const { P, N, I } = q, n = P.length / 3, id = new Int32Array(n), key = new Map(); let m = 0; for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 4000)},${Math.round(P[i * 3 + 1] * 4000)},${Math.round(P[i * 3 + 2] * 4000)}`; if (!key.has(k)) key.set(k, m++); id[i] = key.get(k); }
+  let A = new Float64Array(m * 3); for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const w of [I[i], I[i + 1], I[i + 2]]) for (let e = 0; e < 3; e++) A[id[w] * 3 + e] += f[e]; }
+  const norm = B => { for (let i = 0; i < m; i++) { const l = Math.hypot(B[i * 3], B[i * 3 + 1], B[i * 3 + 2]) || 1; for (let e = 0; e < 3; e++) B[i * 3 + e] /= l; } }; norm(A);
+  for (let k = 0; k < it; k++) { const B = Float64Array.from(A); for (let i = 0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const a = id[I[i + j]] * 3, b = id[I[i + (j + 1) % 3]] * 3; for (let e = 0; e < 3; e++) { B[a + e] += A[b + e] * .35; B[b + e] += A[a + e] * .35; } } norm(B); A = B; }
+  for (let i = 0; i < n; i++) { const a = id[i] * 3; if (A[a] * N[i * 3] + A[a + 1] * N[i * 3 + 1] + A[a + 2] * N[i * 3 + 2] > .15) for (let e = 0; e < 3; e++) N[i * 3 + e] = A[a + e]; }
+}
+function weldWeights(q, it, fix) { // 뼈 가중치를 이웃끼리 고르게 펴서, 크게 움직여도 옷이 찢기거나 접혀 튀어나오지 않게
+  const { P, I, Jn, W } = q, n = P.length / 3, id = new Int32Array(n), key = new Map(); let m = 0; for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 4000)},${Math.round(P[i * 3 + 1] * 4000)},${Math.round(P[i * 3 + 2] * 4000)}`; if (!key.has(k)) key.set(k, m++); id[i] = key.get(k); }
+  const Z = 23; let A = new Float32Array(m * Z); const seen = new Uint8Array(m); for (let i = 0; i < n; i++) { const d = id[i]; if (seen[d]) continue; seen[d] = 1; for (let e = 0; e < 4; e++) A[d * Z + Jn[i * 4 + e]] += W[i * 4 + e] / 255; if (fix) fix(A.subarray(d * Z, d * Z + Z), P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); }
+  const E = new Set(); for (let i = 0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const a = id[I[i + j]], b = id[I[i + (j + 1) % 3]]; if (a !== b) E.add(Math.min(a, b) * 65536 + Math.max(a, b)); }
+  for (let k = 0; k < it; k++) { const B = new Float32Array(m * Z), cnt = new Float32Array(m); for (const e of E) { const a = Math.floor(e / 65536), b = e % 65536; cnt[a]++; cnt[b]++; for (let j = 0; j < Z; j++) { B[a * Z + j] += A[b * Z + j]; B[b * Z + j] += A[a * Z + j]; } } for (let i = 0; i < m; i++) if (cnt[i]) for (let j = 0; j < Z; j++) A[i * Z + j] = A[i * Z + j] * .5 + B[i * Z + j] / cnt[i] * .5; }
+  for (let i = 0; i < n; i++) { const a = A.subarray(id[i] * Z, id[i] * Z + Z), o = [...a.keys()].sort((x, y) => a[y] - a[x]).slice(0, 4), t = o.reduce((s, j) => s + a[j], 0) || 1; let left = 255; for (let e = 3; e >= 0; e--) { const v = e ? Math.round(a[o[e]] / t * 255) : left; Jn[i * 4 + e] = o[e]; W[i * 4 + e] = v; left -= v; } }
+}
+const HEM = (w, x, y) => { const k = clamp((1.0 - y) / .06, 0, 1) * .72; for (const j of [7, 10, 19, 21, 20, 22]) { w[0] += w[j] * k; w[j] *= 1 - k; } }; // 상의 밑단은 허벅지보다 골반을 따라간다
+const SMOOTH = { jersey: 3, shorts: 3, sock: 2, skin: 2, shoe: 0 };
+function part(p, o, gk) { // 조각 하나 풀기 + 손질
+  const a = new Int16Array(bin, p.p, p.n * 3), b = new Int8Array(bin, p.nn, p.n * 3), u = new Uint16Array(bin, p.uv, p.n * 2), q = { P: new Float32Array(p.n * 3), N: new Float32Array(p.n * 3), U: new Float32Array(p.n * 2), Jn: new Uint8Array(new Uint8Array(bin, p.j, p.n * 4)), W: new Uint8Array(new Uint8Array(bin, p.w, p.n * 4)), K: new Float32Array(p.n * 2), I: Array.from(new Uint16Array(bin, p.i, p.c)) };
+  for (let i = 0; i < p.n * 3; i++) { q.P[i] = a[i] / 16000; q.N[i] = b[i] / 127; } if (p.k in SMOOTH) weldNormals(q, SMOOTH[p.k]); if (p.k === 'jersey') weldWeights(q, 5, HEM); if (p.k === 'shorts') weldWeights(q, 3);
+  for (let i = 0; i < p.n; i++) {
+    let x = q.P[i * 3], y = q.P[i * 3 + 1], z = q.P[i * 3 + 2], s = 0, uu = u[i * 2] / 65535, vv = u[i * 2 + 1] / 65535, k = KIND[p.k] || 0; const nx = q.N[i * 3], ny = q.N[i * 3 + 1], nz = q.N[i * 3 + 2];
+    if (gk && (p.k === 'palm' || p.k === 'skin' && Math.abs(x) > .2)) { const h = p.k === 'palm' || Math.abs(x) > .5; s = h ? .013 : .004; k = 0; uu = (h ? 928 : 992) / 1024; vv = 608 / 1024; if (p.k === 'palm') { const hx = Math.sign(x) * (J.hL[0]); x = hx + (x - hx) * 1.12; z = J.hL[2] + (z - J.hL[2]) * 1.2; } }
+    if (gk && p.k === 'skin' && y < .75 && y > .4) { k = 0; s = .003; uu = 992 / 1024; vv = 608 / 1024; }
+    if (p.k === 'skin' && y < .7 && y > .4) s -= .009 * clamp((.468 - y) / .012, 0, 1); // 양말 속 다리는 안으로 넣어 살이 뚫고 나오지 않게
+    if (p.k === 'sock' && y > .40) s += .0055 * smooth((y - .40) / .04); if (p.k === 'shoe') { if (y < .026) y *= .15; s += .001; }
+    if (EYE[p.k]) { eq[0] = x; eq[1] = y; eyeUp(x, y, z, eq); x = eq[0]; y = eq[1]; }
+    if (p.k === 'brow') { y += (Math.abs(x) - .031) * .16 - .0035; z += .0025; }
+    if (p.k === 'skin' && y > 1.4 || p.k === 'face') { const e = [x / .075, (y - 1.505) / .11, (z + .012) / .1], l = Math.hypot(...e) || 1, t = p.n === 188 ? .3 : .82; q.N[i * 3] = nx * (1 - t) + e[0] / l * t; q.N[i * 3 + 1] = ny * (1 - t) + e[1] / l * t; q.N[i * 3 + 2] = nz * (1 - t) + e[2] / l * t; }
+    q.P[i * 3] = x + nx * s; q.P[i * 3 + 1] = y + ny * s; q.P[i * 3 + 2] = z + nz * s; q.U[i * 2] = uu; q.U[i * 2 + 1] = 1 - vv; q.K[i * 2] = k; q.K[i * 2 + 1] = p.ol;
   }
+  return q;
+}
+function geometry(o, fine) { // 머리 모양·골레이로 여부별로 조각을 합침. fine = 가까이 볼 때 쓰는 매끄러운 모델
+  const key = [o.body, !!o.goggles, fine ? 1 : 0].join(); if (geoCache[key]) return geoCache[key];
+  const gk = o.body === 'JAY', ps = D.parts.filter(p => (p.hair ? false : p.k === 'helm' ? false : p.k === 'gog' ? o.goggles : p.k === 'hand' ? !gk : p.k === 'palm' ? gk : true)), ex = [COLLAR, FB.hairPart(o.body, !!fine), ...(gk ? HELM : [])], Q = ps.map(p => { const q = part(p, o, gk); return fine && p.k in SMOOTH ? refine(q) : q; }), morph = [];
+  const n = Q.reduce((s, q) => s + q.P.length / 3, 0) + ex.reduce((s, e) => s + e.n, 0), c = Q.reduce((s, q) => s + q.I.length, 0) + ex.reduce((s, e) => s + e.I.length, 0); const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), Jn = new Uint8Array(n * 4), W = new Uint8Array(n * 4), K = new Float32Array(n * 2), I = new Uint16Array(c); let v = 0, ii = 0;
+  Q.forEach((q, i) => { const p = ps[i], m = q.P.length / 3; P.set(q.P, v * 3); N.set(q.N, v * 3); U.set(q.U, v * 2); Jn.set(q.Jn, v * 4); W.set(q.W, v * 4); K.set(q.K, v * 2); for (let e = 0; e < q.I.length; e++) I[ii + e] = q.I[e] + v; if (p.t) morph.push({ v, n: p.n, t: Object.fromEntries(Object.entries(p.t).map(([k, off]) => [k, new Int16Array(bin, off, p.n * 3)])) }); v += m; ii += q.I.length; });
   for (const e of ex) { P.set(e.P, v * 3); N.set(e.N, v * 3); U.set(e.U, v * 2); e.I.forEach((a, i) => { I[ii + i] = a + v; }); for (let i = v; i < v + e.n; i++) { Jn[i * 4] = e.bone; W[i * 4] = 255; K[i * 2] = e.k; K[i * 2 + 1] = e.ol; } v += e.n; ii += e.I.length; }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setAttribute('aJ', new T.BufferAttribute(Jn, 4)); g.setAttribute('aW', new T.BufferAttribute(W, 4, true)); g.setAttribute('aK', new T.BufferAttribute(K, 2)); g.setIndex(new T.BufferAttribute(I, 1)); g.morph = morph;
   return (geoCache[key] = g);
@@ -90,26 +118,25 @@ FB.playerTex = o => {
   const Z = o.hi ? 2 : 1, key = JSON.stringify([o.body, o.kit, o.trim, o.dye, o.num, o.label, o.eye, o.tan, Z]); if (texCache[key]) return texCache[key];
   const c = cv(1024 * Z, 1024 * Z), x = c.getContext('2d'); x.scale(Z, Z); x.drawImage(skinImg, 0, 0, 1024, 512);
   const tint = (X, Y, w, h, col, op = 'multiply') => { const t = cv(w * Z, h * Z), q = t.getContext('2d'); q.drawImage(c, X * Z, Y * Z, w * Z, h * Z, 0, 0, w * Z, h * Z); q.globalCompositeOperation = op; q.fillStyle = col; q.fillRect(0, 0, w * Z, h * Z); q.globalCompositeOperation = 'destination-in'; q.drawImage(c, X * Z, Y * Z, w * Z, h * Z, 0, 0, w * Z, h * Z); x.clearRect(X, Y, w, h); x.drawImage(t, X, Y, w, h); };
-  const hair = o.dye; tint(768, 256, 256, 256, hair); tint(512, 192, 128, 32, mixHex(hair, '#000000', .35)); tint(512, 0, 256, 128, o.eye || '#7a5230', 'color'); if (o.tan) { tint(0, 0, 512, 512, o.tan); tint(512, 256, 256, 256, o.tan); }
+  const hair = o.dye; FB.hairTex(x, 768, 256, hair); drawEyes(x, c, Z, o.eye || '#7a5230', mixHex(hair, '#140a18', hair === '#e4e8f2' ? .5 : .55)); if (o.tan) { tint(0, 0, 512, 512, o.tan); tint(512, 256, 256, 256, o.tan); }
   const kit = o.kit, trim = o.trim, dk = mixHex(kit, '#000000', .35), lt = mixHex(kit, '#ffffff', .1), KX = v => (v + .34) / .68 * 384, KY = v => 512 + (1.42 - v) / .54 * 304;
   const poly = (pts, col) => { x.fillStyle = col; x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); };
   const text = (s, X, Y, size, col, max, ol = 0) => { x.font = `900 ${size}px Paperlogy, Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; if (ol) { x.lineWidth = ol; x.strokeStyle = dk; x.strokeText(s, X, Y, max); } x.fillStyle = col; x.fillText(s, X, Y, max); };
   for (const bk of [0, 1]) { // 상의 앞·뒤
     x.save(); x.translate(bk * 384, 0); x.beginPath(); x.rect(0, 512, 384, 304); x.clip(); x.fillStyle = kit; x.fillRect(0, 512, 384, 304);
     for (const s of [-1, 1]) {
-      const X = v => KX(v * s); poly([[X(.21), KY(1.22)], [X(.165), KY(1.16)], [X(.18), KY(1.0)], [X(.16), KY(.86)], [X(.22), KY(.86)]], dk); poly([[X(.168), KY(1.18)], [X(.154), KY(1.16)], [X(.169), KY(1.0)], [X(.149), KY(.86)], [X(.163), KY(.86)], [X(.183), KY(1.0)]], trim); // 옆구리 번개 선
+      const X = v => KX(v * s);
       poly([[X(.055), KY(1.42)], [X(.075), KY(1.42)], [X(.165), KY(1.24)], [X(.15), KY(1.235)]], trim); // 어깨 선
       poly([[X(.285), KY(1.5)], [X(.297), KY(1.5)], [X(.297), KY(1.2)], [X(.285), KY(1.2)]], trim); poly([[X(.304), KY(1.5)], [X(.34), KY(1.5)], [X(.34), KY(1.2)], [X(.304), KY(1.2)]], dk);
       poly([[X(.2), KY(1.365)], [X(.225), KY(1.33)], [X(.2), KY(1.295)], [X(.212), KY(1.295)], [X(.238), KY(1.33)], [X(.212), KY(1.365)]], trim);
     }
-    x.globalAlpha = .55; for (const s of [-1, 1]) { const X = v => KX(v * s); poly([[X(.17), KY(1.19)], [X(.06), KY(1.135)], [X(.165), KY(1.15)]], dk); poly([[X(.17), KY(1.0)], [X(.035), KY(.955)], [X(.165), KY(.965)]], dk); poly([[X(.16), KY(.93)], [X(.07), KY(.905)], [X(.155), KY(.9)]], dk); } poly([[KX(-.05), KY(.99)], [KX(.045), KY(.93)], [KX(-.03), KY(.965)]], dk); x.globalAlpha = 1;
     x.fillStyle = trim; x.fillRect(0, KY(.876), 384, 9);
     if (!bk) { poly([[KX(-.075), KY(1.42)], [KX(0), KY(1.318)], [KX(.075), KY(1.42)]], trim); poly([[KX(-.06), KY(1.42)], [KX(0), KY(1.338)], [KX(.06), KY(1.42)]], dk); text(o.num, KX(0), KY(1.165), 62, trim, 90, 6);
       const cx = KX(.085), cy = KY(1.255); poly([[cx - 13, cy - 14], [cx, cy - 18], [cx + 13, cy - 14], [cx + 12, cy + 5], [cx, cy + 17], [cx - 12, cy + 5]], trim); poly([[cx + 3, cy - 11], [cx - 7, cy + 2], [cx - 1, cy + 2], [cx - 3, cy + 11], [cx + 7, cy - 3], [cx + 1, cy - 3]], dk); }
     else { text(o.num, KX(0), KY(1.11), 112, trim, 150, 8); if (o.label) text(o.label, KX(0), KY(1.285), 25, trim, 130, 4); }
     x.restore();
     x.save(); x.translate(bk * 192, 0); x.beginPath(); x.rect(0, 816, 192, 160); x.clip(); x.fillStyle = kit; x.fillRect(0, 816, 192, 160); // 반바지
-    for (const s of [-1, 1]) { const X = v => (v * s + .24) / .48 * 192, Y = v => 816 + (.99 - v) / .39 * 160; poly([[X(.16), Y(1)], [X(.24), Y(1)], [X(.24), Y(.6)], [X(.16), Y(.6)]], dk); poly([[X(.158), Y(1)], [X(.17), Y(1)], [X(.17), Y(.6)], [X(.158), Y(.6)]], trim); x.fillStyle = trim; x.fillRect(0, Y(.638), 192, 3); }
+    for (const s of [-1, 1]) { const X = v => (v * s + .24) / .48 * 192, Y = v => 816 + (.99 - v) / .39 * 160; x.fillStyle = trim; x.fillRect(0, Y(.638), 192, 3); }
     if (!bk) text(o.num, 134, 915, 30, trim, 40); x.restore();
   }
   x.fillStyle = kit; x.fillRect(384, 816, 128, 160); x.fillStyle = trim; x.fillRect(384, 822, 128, 8); x.fillRect(384, 835, 128, 4); poly([[440, 850], [456, 850], [452, 905], [448, 918], [444, 905]], dk); // 양말
@@ -120,32 +147,45 @@ FB.playerTex = o => {
   if (o.body === 'JAY') { x.fillStyle = mixHex(hair, '#000000', .2); x.beginPath(); x.moveTo(236, 418); x.quadraticCurveTo(256, 408, 276, 418); x.lineTo(268, 452); x.lineTo(256, 462); x.lineTo(244, 452); x.fill(); } // 수염
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return (texCache[key] = t);
 };
+// 눈: 또렷한 홍채와 하이라이트, 굵은 윗속눈썹, 힘 있는 눈썹
+function drawEyes(x, c, Z, eye, brow) {
+  const solid = (X, Y, w, h, col, sp) => { const t = cv(w * Z, h * Z), q = t.getContext('2d'); for (const [dx, dy] of sp) { q.filter = `blur(${.9 * Z}px)`; q.drawImage(c, X * Z, Y * Z, w * Z, h * Z, dx * Z, dy * Z, w * Z, h * Z); } q.filter = 'none'; q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, w * Z, h * Z); x.clearRect(X, Y, w, h); x.drawImage(t, X, Y, w, h); };
+  solid(768, 128, 256, 58, '#170f16', [[0, 0], [0, -2.5], [0, 1], [1, -1.5], [-1, -1.5]]); solid(768, 187, 256, 62, '#170f16', [[0, 0], [0, -1.5], [1, 0], [-1, 0]]); solid(512, 190, 128, 40, brow, [[0, 0], [0, 1.5], [0, -1], [1, 0]]); x.clearRect(768, 0, 256, 127);
+  for (const s of [-1, 1]) { const X = 256 + s * 52, g = x.createRadialGradient(X, 240, 4, X, 240, 46); g.addColorStop(0, '#fbe6d0'); g.addColorStop(.6, '#fbe6d0'); g.addColorStop(1, 'rgba(251,230,208,0)'); x.save(); x.beginPath(); x.rect(X - 44, 226, 88, 22); x.clip(); x.fillStyle = g; x.fillRect(X - 50, 220, 100, 40); x.restore(); } // 바탕 그림에 있던 가는 눈썹 자국 지우기
+  x.clearRect(512, 0, 256, 127); const vv = new T.Color(eye).getHSL({}), sat = (l, k = 1.25) => '#' + new T.Color().setHSL(vv.h, clamp(vv.s * k, 0, 1), l).getHexString(), dk = sat(.09), lt = sat(.66), mid = sat(.46);
+  for (const s of [-1, 1]) { const X = 640 + s * 65.500, Y = 64, el = (cx, cy, rx, ry, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7); x.fill(); }; el(X, Y, 31, 35, dk); x.save(); x.beginPath(); x.ellipse(X, Y, 28, 32, 0, 0, 7); x.clip(); const g = x.createLinearGradient(0, Y - 32, 0, Y + 32); g.addColorStop(0, dk); g.addColorStop(.36, sat(.24)); g.addColorStop(.62, mid); g.addColorStop(1, lt); x.fillStyle = g; x.fillRect(X - 32, Y - 36, 64, 72); el(X, Y + 27, 19, 11, sat(.78)); el(X, Y + 2, 12, 14, '#0c0810'); x.globalAlpha = .55; el(X, Y - 30, 32, 17, '#0c0810'); x.globalAlpha = 1; x.restore(); el(X - 11, Y - 12, 8.5, 10, '#ffffff'); el(X + 12, Y + 15, 4.500, 5.500, '#ffffff'); }
+}
 FB.clearPlayers = () => { for (const k in texCache) { texCache[k].dispose(); delete texCache[k]; } };
 
 // ---- 셀 셰이더 ----
-const SKIN = 'uniform mat4 uB[23]; attribute vec4 aJ; attribute vec4 aW; attribute vec2 aK; varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying float vK;\nmat4 sk(){ return uB[int(aJ.x)]*aW.x + uB[int(aJ.y)]*aW.y + uB[int(aJ.z)]*aW.z + uB[int(aJ.w)]*aW.w; }\n';
-const VS = SKIN + 'void main(){ mat4 m = modelMatrix * sk(); vec4 p = m * vec4(position,1.0); vN = normalize(mat3(m) * normal); vP = p.xyz; vUv = uv; vK = aK.x; vec4 e = viewMatrix * p; if (vK > 4.5) e.xyz *= 1.0 - 0.0035 / max(-e.z, 0.1); gl_Position = projectionMatrix * e; }';
-const FS = `uniform sampler2D map; uniform vec3 uL, uLit, uShade, uGlow, uRim; uniform float uIce, uFlash, uAmb; varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying float vK;
-void main(){ vec4 t = texture2D(map, vUv); if (t.a < 0.42) discard; vec3 c = t.rgb; vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float nl = dot(N, uL);
- float k = vK < 0.5 ? 0.0 : vK < 1.5 ? 1.0 : vK < 2.5 ? 2.0 : vK < 3.5 ? 3.0 : vK < 4.5 ? 4.0 : 5.0;
- float s = k == 5.0 ? 1.0 : smoothstep(0.0, 0.025, nl + (k == 3.0 ? 0.46 : k == 2.0 ? 0.10 : 0.0)); float lum = dot(t.rgb, vec3(0.3,0.6,0.1)); vec3 sh = k == 1.0 || k == 3.0 ? mix(uShade, vec3(0.99,0.70,0.62), 0.72) : mix(uShade, vec3(0.80,0.84,0.99), smoothstep(0.35, 0.8, lum) * 0.7);
- c *= mix(sh, uLit, s);
- if (k == 2.0) { vec3 vn = (viewMatrix * vec4(N,0.0)).xyz; float b = smoothstep(0.46,0.48,vn.y) * (1.0 - smoothstep(0.62,0.64,vn.y)) * step(0.0, vn.z); c += (t.rgb * 0.62 + 0.035) * b * (0.25 + s * 0.75); }
- if (k == 0.0 || k == 4.0) c *= 1.0 + 0.30 * smoothstep(0.72, 0.735, nl); if (k == 4.0) c *= 1.0 + 0.55 * smoothstep(0.955, 0.965, dot(N, normalize(uL + V)));
- float r = 1.0 - max(dot(N, V), 0.0); c += uRim * smoothstep(0.66, 0.68, r * (0.72 + 0.38 * nl)) * (k == 5.0 ? 0.0 : 1.0) * (0.04 + 0.5 * dot(t.rgb, vec3(0.333)));
- float g = dot(c, vec3(0.3,0.6,0.1)); c = max(vec3(0.0), mix(vec3(g), c, k == 2.0 ? 1.04 : 1.14)); c = mix(c, mix(vec3(0.10,0.38,0.75), vec3(0.85,0.97,1.0), smoothstep(0.0,0.5,g + r * 0.35)), uIce);
- c += uGlow * (0.10 + 0.9 * smoothstep(0.35, 0.85, r)); c = mix(c, vec3(1.0), uFlash); gl_FragColor = vec4(c, 1.0);
+const SKIN = 'uniform mat4 uB[23]; attribute vec4 aJ; attribute vec4 aW; attribute vec2 aK; varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying vec3 vR; varying float vK;\nmat4 sk(){ return uB[int(aJ.x)]*aW.x + uB[int(aJ.y)]*aW.y + uB[int(aJ.z)]*aW.z + uB[int(aJ.w)]*aW.w; }\n';
+const VS = SKIN + 'void main(){ mat4 m = modelMatrix * sk(); vec4 p = m * vec4(position,1.0); vN = normalize(mat3(m) * normal); vP = p.xyz; vUv = uv; vK = aK.x; vR = position; vec4 e = viewMatrix * p; if (vK > 4.5) e.xyz *= 1.0 - 0.0035 / max(-e.z, 0.1); gl_Position = projectionMatrix * e; }';
+const FS = `uniform sampler2D map; uniform vec3 uL, uLit, uShade, uGlow, uRim, uTrim, uDark; uniform float uIce, uFlash, uAmb, uSide; varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying vec3 vR; varying float vK;
+float band(float d, float w){ float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
+void main(){ vec4 t = texture2D(map, vUv); float k = floor(vK + 0.5); if (t.a < (k == 5.0 ? 0.5 : 0.42)) discard; vec3 c = t.rgb; vec3 N = normalize(vN), V = normalize(cameraPosition - vP); if (!gl_FrontFacing && k != 2.0) N = -N; float nl = dot(N, uL), fr = 1.0 - max(dot(N, V), 0.0);
+ // 유니폼 옆선: 펼친 그림이 아니라 몸의 앞뒤 위치로 그려서 찢어지지 않는다
+ if (k == 0.0 && uSide > 0.5 && vR.y > 0.6 && vR.y < 1.232 && abs(vR.x) > 0.085) { float z = vR.z + 0.004 - 0.02 * sin((vR.y - 0.62) * 5.0), m = 1.0 - smoothstep(1.205, 1.232, vR.y) * 0.0; c = mix(c, uDark, band(z, 0.034) * m); c = mix(c, uTrim, max(band(abs(z) - 0.036, 0.0045), 0.0) * m); }
+ vec3 base = c; float lum = dot(c, vec3(0.3,0.6,0.1)), s, s2;
+ if (k == 5.0) { s = 1.0; s2 = 1.0; } else if (k == 3.0) { s = smoothstep(-0.02, 0.07, nl + 0.52); s2 = smoothstep(0.0, 0.5, nl + 0.35); } else if (k == 2.0) { s = smoothstep(-0.02, 0.05, nl + 0.12); s2 = smoothstep(0.25, 0.9, nl); } else { s = smoothstep(-0.03, 0.075, nl); s2 = smoothstep(0.05, 0.75, nl); }
+ vec3 sh = k == 1.0 || k == 3.0 ? mix(uShade, vec3(1.0,0.72,0.64), 0.74) : k == 2.0 ? mix(mix(uShade, vec3(0.74,0.60,0.78), 0.45), vec3(0.74,0.76,0.90), smoothstep(0.45, 0.8, lum) * 0.8) : mix(uShade, vec3(0.80,0.84,0.99), smoothstep(0.35, 0.8, lum) * 0.7);
+ c *= mix(sh, uLit, s) * mix(0.93, 1.04, s2);
+ if (k == 1.0 || k == 3.0) { c += base * vec3(0.30,0.06,0.03) * (1.0 - abs(s * 2.0 - 1.0)) * 0.8; } // 살결: 그림자 경계에 도는 붉은 기
+ if (k == 2.0) { vec3 vn = normalize((viewMatrix * vec4(N,0.0)).xyz); float w = 0.5 + 0.5 * sin(vUv.x * 720.0), y = vn.y - 0.52 + 0.06 * w + 0.07 * sin(vUv.x * 97.0) + 0.05 * sin(vR.x * 60.0); float b = smoothstep(-0.045 - 0.05 * w, -0.02, y) * (1.0 - smoothstep(0.05, 0.075 + 0.06 * w, y)) * smoothstep(0.0, 0.3, vn.z); c += (base * 0.75 + 0.05) * b * (0.18 + s * 0.62); }
+ if (k == 0.0 || k == 4.0) c *= 1.0 + 0.16 * smoothstep(0.62, 0.80, nl); if (k == 4.0) c *= 1.0 + 0.55 * smoothstep(0.955, 0.965, dot(N, normalize(uL + V)));
+ c += uRim * smoothstep(0.60, 0.74, fr * (0.74 + 0.36 * nl)) * (k == 5.0 ? 0.0 : 1.0) * (base * 0.42 + 0.012);
+ float g = dot(c, vec3(0.3,0.6,0.1)); c = max(vec3(0.0), mix(vec3(g), c, 1.08)); c = mix(c, mix(vec3(0.10,0.38,0.75), vec3(0.85,0.97,1.0), smoothstep(0.0,0.5,g + fr * 0.35)), uIce);
+ c += uGlow * (0.10 + 0.9 * smoothstep(0.35, 0.85, fr)); c = mix(c, vec3(1.0), uFlash); gl_FragColor = vec4(c, 1.0);
 #include <colorspace_fragment>
 }`;
 const VO = SKIN + 'uniform float uO; uniform vec2 uRes; void main(){ mat4 m = modelMatrix * sk(); vec4 e = viewMatrix * m * vec4(position,1.0); e.xyz *= 1.0 + (aK.x > 1.5 && aK.x < 3.5 ? 0.012 : 0.003) / max(-e.z, 0.1); vec4 p = projectionMatrix * e; vec3 n = normalize(mat3(projectionMatrix * viewMatrix) * mat3(m) * normal); float w = min(uO * 1.45 * aK.y, 0.015 * aK.y * uRes.y / max(p.w, 0.1)); p.xy += normalize(n.xy + 1e-5) * w * 2.0 / uRes * p.w * step(0.01, aK.y); if (aK.y < 0.01) p = vec4(2.0,2.0,2.0,1.0); vUv = uv; vK = aK.x; vN = normal; vP = p.xyz; gl_Position = p; }';
 const FO = 'uniform sampler2D map; uniform vec3 uOC; uniform float uOM, uIce; varying vec2 vUv; varying float vK; void main(){ vec3 c = mix(vec3(0.012,0.010,0.035), texture2D(map, vUv).rgb * vec3(0.30,0.16,0.18), vK > 0.5 && vK < 3.5 ? 0.75 : 0.25); c = mix(c, vec3(0.1,0.3,0.6), uIce); gl_FragColor = vec4(mix(c, uOC, uOM), 1.0);\n#include <colorspace_fragment>\n}';
-FB.light = { L: new T.Vector3(.45, .8, .5).normalize(), lit: new T.Color(1.04, 1.02, 1), shade: new T.Color(.56, .56, .84), rim: new T.Color(.55, .6, .7), res: new T.Vector2(390, 844), out: { value: 1.6 } };
+FB.light = { L: new T.Vector3(.45, .8, .5).normalize(), lit: new T.Color(1.04, 1.02, 1), shade: new T.Color(.56, .56, .84), rim: new T.Color(.55, .6, .7), res: new T.Vector2(390, 844), out: { value: 1.6 }, bounce: { value: new T.Color(.42, .4, .4) } };
 
 const eu = new T.Euler(), qI = new T.Quaternion(), q2 = new T.Quaternion(), one = new T.Vector3(1, 1, 1), W = Array.from({ length: 13 }, () => new T.Matrix4()), Q = Array.from({ length: 13 }, () => new T.Quaternion()), mt = new T.Matrix4(), pv = new T.Vector3();
 // o: {body: 머리·체형, kit, trim, dye(머리색), num, label, eye, tan, goggles, scale, hi}
 FB.makePlayer = o => {
-  const G = geometry(o), L = FB.light, geo = o.own ? G.clone() : G; geo.morph = G.morph;
-  const U = { map: { value: FB.playerTex(o) }, uB: { value: Array.from({ length: 23 }, () => new T.Matrix4()) }, uL: { value: L.L }, uLit: { value: L.lit }, uShade: { value: L.shade }, uRim: { value: L.rim }, uGlow: { value: new T.Color(0, 0, 0) }, uIce: { value: 0 }, uFlash: { value: 0 }, uAmb: { value: 0 } };
+  const G = geometry(o, FB.fine !== false || o.own), Glo = o.own || FB.fine === false ? null : geometry(o, false), L = FB.light, geo = o.own ? G.clone() : G; geo.morph = G.morph;
+  const U = { map: { value: FB.playerTex(o) }, uB: { value: Array.from({ length: 23 }, () => new T.Matrix4()) }, uL: { value: L.L }, uLit: { value: L.lit }, uShade: { value: L.shade }, uRim: { value: L.rim }, uGlow: { value: new T.Color(0, 0, 0) }, uIce: { value: 0 }, uFlash: { value: 0 }, uAmb: { value: 0 }, uTrim: { value: new T.Color(o.trim) }, uDark: { value: new T.Color(mixHex(o.kit, '#000000', .35)) }, uSide: { value: 1 } };
   const UO = { map: U.map, uB: U.uB, uIce: U.uIce, uO: L.out, uRes: { value: L.res }, uOC: { value: new T.Color(1, 1, 1) }, uOM: { value: 0 } };
   const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: T.DoubleSide }), mo = new T.ShaderMaterial({ uniforms: UO, vertexShader: VO, fragmentShader: FO, side: T.BackSide });
   const mesh = new T.Mesh(geo, mat), ol = new T.Mesh(geo, mo), root = new T.Group(); mesh.frustumCulled = ol.frustumCulled = false; root.add(mesh, ol); root.scale.setScalar(o.scale || 1);
@@ -160,6 +200,7 @@ FB.makePlayer = o => {
       HELP.forEach(([p, c], i) => { q2.copy(Q[c]); if (QD[c]) q2.multiply(QD[c]); q2.slerp(qI, .5); mt.compose(OFF[c], q2, one); u[13 + i].multiplyMatrices(W[p], mt).multiply(QD[c] ? INV_T[c] : INV[13 + i]); });
       root.position.set(x, y + lift * (o.scale || 1), z); root.rotation.y = h + cur[42];
     },
+    lod(d) { if (Glo) { const q = d > 10.5 ? Glo : G; if (mesh.geometry !== q) mesh.geometry = ol.geometry = q; } }, // 멀리 있는 선수는 가벼운 모델로
     at(b, v, off) { v.set(...(off || [0, 0, 0])); if (b === 2) v.multiplyScalar(HEAD); return v.applyMatrix4(me.W[b]).applyMatrix4(root.matrixWorld); },
     // 표정: {2: 화남, 3: 웃음, 10: 눈 감기, 23: 입 벌림} (0~1). own: true 로 만든 선수만
     face(e) { if (!o.own) return; const P = geo.attributes.position.array, P0 = G.attributes.position.array; for (const m of geo.morph) for (let i = 0; i < m.n * 3; i++) { let v = P0[m.v * 3 + i]; for (const k in e) v += m.t[k][i] / 160000 * e[k]; P[m.v * 3 + i] = v; } geo.attributes.position.needsUpdate = true; },
@@ -272,19 +313,28 @@ FB.pose = {
 };
 
 // ---- 볼 ----
+// 차는 순간 발이 닿는 자리 [옆, 높이, 앞] (오른발 기준. 왼발은 옆을 뒤집음). 왼발잡이는 BY 자리뿐
+FB.CONTACT = { kick: [.39, .2, .3], super: [.17, 1.02, .84], pass: [.43, .2, .38], cross: [.5, .2, .36] };
+FB.lefty = slot => slot === 'BY';
+const ballTex = {}; // 정오각형 12장 + 정육각형 20장. 색 + 조각이 부푼 높이(이음매는 움푹)를 함께 굽는다
+function ballMap(skin) {
+  const key = skin.a + skin.b; if (ballTex[key]) return ballTex[key]; const w = 768, h = 384, D = new Uint8Array(w * h * 4), g = (1 + Math.sqrt(5)) / 2, F = [];
+  for (const [a, b, d] of [[0, 1, g], [0, -1, g], [0, 1, -g], [0, -1, -g]]) for (const v of [[a, b, d], [b, d, a], [d, a, b]]) F.push([...v.map(q => q / Math.hypot(1, g)), 2.3274, 1]);
+  const f = 1 / g; for (const x of [-1, 1]) for (const y of [-1, 1]) { for (const z of [-1, 1]) F.push([x / Math.sqrt(3), y / Math.sqrt(3), z / Math.sqrt(3), 2.2673, 0]); for (const v of [[x * f, 0, y * g], [0, y * g, x * f], [y * g, x * f, 0]]) F.push([...v.map(q => q / Math.sqrt(3)), 2.2673, 0]); }
+  const rgb = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }, A = rgb(skin.a), B = rgb(skin.b);
+  for (let j = 0; j < h; j++) { const v = (j + .5) / h * PI, sv = Math.sin(v), y = Math.cos(v); for (let i = 0; i < w; i++) { const u = (i + .5) / w * PI * 2, x = -Math.cos(u) * sv, z = Math.sin(u) * sv; let m1 = 0, m2 = 0, p = 0; for (const q of F) { const d = (q[0] * x + q[1] * y + q[2] * z) / q[3]; if (d > m1) { m2 = m1; m1 = d; p = q[4]; } else if (d > m2) m2 = d; }
+    const e = Math.min(1, (m1 - m2) / .05), seam = clamp((m1 - m2 - .003) / .006, 0, 1), C = p ? B : A, k = ((h - 1 - j) * w + i) * 4, s = .45 + .55 * seam; D[k] = C[0] * s; D[k + 1] = C[1] * s; D[k + 2] = C[2] * s; D[k + 3] = 255 * (.25 * seam + .75 * Math.sqrt(1 - (1 - e) * (1 - e))); } }
+  const t = new T.DataTexture(D, w, h); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; return ballTex[key] = t;
+}
+const BALLR = .13; // 실제 풋살공 비율에 가깝게 (자리 계산은 예전처럼 중심 높이 .2 기준이라 그만큼 내려 놓는다)
 FB.makeBall = skin => {
-  const c = cv(512, 256), x = c.getContext('2d'); x.fillStyle = skin.a; x.fillRect(0, 0, 512, 256);
-  const V = []; const g = (1 + Math.sqrt(5)) / 2; [[0, 1, g], [0, -1, g], [0, 1, -g], [0, -1, -g]].forEach(([a, b, d]) => { V.push([a, b, d], [b, d, a], [d, a, b]); });
-  const N = V.map(v => new T.Vector3(...v).normalize()), id = x.getImageData(0, 0, 512, 256), A1 = new T.Color(skin.a).convertLinearToSRGB(), B1 = new T.Color(skin.b).convertLinearToSRGB(), d = new T.Vector3();
-  for (let j = 0; j < 256; j++) for (let i = 0; i < 512; i++) {
-    const u = i / 512 * PI * 2, v = j / 256 * PI; d.set(-Math.cos(u) * Math.sin(v), Math.cos(v), Math.sin(u) * Math.sin(v));
-    let m1 = -1, m2 = -1; for (const n of N) { const q = n.dot(d); if (q > m1) { m2 = m1; m1 = q; } else if (q > m2) m2 = q; }
-    const C = m1 > .935 || m1 - m2 < .012 ? B1 : A1, k = (j * 512 + i) * 4; id.data[k] = C.r * 255; id.data[k + 1] = C.g * 255; id.data[k + 2] = C.b * 255;
-  }
-  x.putImageData(id, 0, 0);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
-  const geo = new T.SphereGeometry(.2, 24, 16), g2 = new T.Group(), L = FB.light;
-  const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: { map: { value: t }, uL: { value: L.L }, uLit: { value: L.lit }, uS: { value: L.shade } }, vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: 'uniform sampler2D map; uniform vec3 uL, uLit, uS; varying vec2 vUv; varying vec3 vN; void main(){ float n = dot(normalize(vN), uL); vec3 c = texture2D(map, vUv).rgb * mix(uS, uLit, smoothstep(-0.08, 0.0, n)) + smoothstep(0.9, 0.93, n) * 0.5; gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' })), o = new T.Mesh(new T.SphereGeometry(.214, 16, 12), new T.MeshBasicMaterial({ color: '#12131c', side: T.BackSide }));
-  g2.add(m, o); g2.ball = m; return g2;
+  const g2 = new T.Group(), L = FB.light, m = new T.Mesh(new T.SphereGeometry(BALLR, 40, 28), new T.ShaderMaterial({ uniforms: { map: { value: ballMap(skin) }, uL: { value: L.L }, uLit: { value: L.lit }, uS: { value: L.shade }, uG: L.bounce },
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vT, vP; void main(){ vUv = uv; vN = mat3(modelMatrix) * normal; vT = mat3(modelMatrix) * vec3(normal.z, 0.0, -normal.x); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform sampler2D map; uniform vec3 uL, uLit, uS, uG; varying vec2 vUv; varying vec3 vN, vT, vP; vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+void main(){ vec4 t = texture2D(map, vUv); vec2 e = vec2(1.0 / 768.0, 1.0 / 384.0); float hx = texture2D(map, vUv + vec2(e.x, 0.0)).a - texture2D(map, vUv - vec2(e.x, 0.0)).a, hy = texture2D(map, vUv + vec2(0.0, e.y)).a - texture2D(map, vUv - vec2(0.0, e.y)).a;
+ vec3 n0 = normalize(vN), T1 = normalize(vT + 1e-5), B1 = cross(T1, n0); vec3 N = normalize(n0 + T1 * hx * 0.9 + B1 * hy * 0.9), Vw = normalize(cameraPosition - vP), H = normalize(uL + Vw); float d = dot(N, uL), v = max(dot(N, Vw), 0.0);
+ vec3 amb = mix(uG, uS * 0.95, N.y * 0.5 + 0.5); vec3 c = lin(t.rgb) * (amb * 0.62 + uLit * 0.98 * smoothstep(-0.12, 0.95, d)); float ao = mix(0.5, 1.0, smoothstep(-0.95, -0.1, n0.y)); c *= ao;
+ c += uLit * (0.55 * pow(max(dot(N, H), 0.0), 60.0) + 0.10 * pow(max(dot(N, H), 0.0), 9.0)) * step(0.0, d + 0.1); c += uS * 0.30 * pow(1.0 - v, 3.5); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}` })), o = new T.Mesh(new T.SphereGeometry(BALLR + .005, 24, 16), new T.MeshBasicMaterial({ color: '#0d0f18', side: T.BackSide }));
+  m.position.y = o.position.y = BALLR - .2; m.material.map = null; g2.add(m, o); g2.ball = m; return g2;
 };
 })();

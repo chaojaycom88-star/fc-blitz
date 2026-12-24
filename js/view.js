@@ -136,7 +136,7 @@ FB.createView = canvas => {
     if (V.custom) { V.custom(dt); ps.tick(dt); return; }
     if (!M) return;
     if (V.replay) { [ctrlRing, passRing, foeRing, arrow, reticle].forEach(m => { m.visible = false; }); replay(dt); ps.tick(dt); r.render(scene, cam); return; }
-    const sd = M.choice ? sim * .05 : sim; for (const p of M.P) { pose(p, sd); p.v.update(p.x, 0, p.z, p.h); const cd = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); p.v.root.visible = cam.position.y > 3 || cd > 1.7; p.v.ol.visible = !V.lite || cd < 7; }
+    const sd = M.choice ? sim * .05 : sim; for (const p of M.P) { pose(p, sd); p.v.update(p.x, 0, p.z, p.h); const cd = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); p.v.root.visible = cam.position.y > 3 || cd > 1.7; p.v.lod(cd); p.v.ol.visible = !V.lite || cd < 7; }
     ballView(M.ball, sd); fx(sd); marks(); ps.tick(M.choice ? dt * .1 : sim); aim(dt);
     if (M.phase === 'play' || M.phase === 'goal' && M.pt < 1) { recT += sd; if (recT > 1 / 30) { recT %= 1 / 30; V.rec.push(snapF(M)); if (V.rec.length > 130) V.rec.shift(); } }
     r.render(scene, cam);

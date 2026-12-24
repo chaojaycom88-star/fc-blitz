@@ -31,7 +31,7 @@ FB.createLobby = V => {
     if (Lb.hidden) return; t += dt; const k = 1 - Math.exp(-dt * 4); for (let i = 0; i < 7; i++) cam[i] += (want[i] - cam[i]) * k;
     heroes.forEach((p, i) => {
       let a = idle(p, i, V.t), y = 0, h = Lb.kind === 'title' ? [0, .28, -.28, .4, -.4][i] : .22; if (!Lb.held) Lb.spin += (0 - Lb.spin) * Math.min(1, dt * 3.5); h += Lb.kind === 'title' ? 0 : Lb.spin;
-      if (act && i === 0) { at += dt; const d = FB.ANIMS[act].dur * 1.15; if (at > d) { act = null; p.face({}); } else a = FB.pose.sample(act, at / d); }
+      if (act && i === 0) { at += dt; const d = FB.ANIMS[act].dur * 1.15; if (at > d) { act = null; p.face({}); } else a = FB.pose.sample(act, at / d, FB.lefty(p.slot) && !!FB.CONTACT[act]); }
       p.apply(a, 1 - Math.exp(-dt * (act ? 26 : 9))); p.update(p.px, y, p.pz, h); p.blink = (p.blink === undefined ? 2 : p.blink) - dt; if (p.blink < 0) { p.blink = 2 + R() * 3; } if (!act) { const b = p.blink < .14 ? 1 - Math.abs(p.blink - .07) / .07 : 0; if (b !== p.bl) { p.bl = b; p.face({ 10: b, ...(Lb.kind === 'title' ? { 2: i % 2 ? .35 : .6 } : { 3: .25 }) }); } }
     });
     const solo = heroes.length === 1, h0 = heroes[0]; if (ball && h0) { if (act && FB.ANIMS[act]) { const f = Math.sin(at * 9) * .2; ball.position.lerp(new T.Vector3(f, .2, .42), Math.min(1, dt * 10)); ball.ball.rotation.x += dt * 9; } else if (h0.slot === 'BY') { ball.position.lerp(new T.Vector3(solo ? -.1 : -.1, .19, .42), Math.min(1, dt * 6)); } else ball.position.lerp(new T.Vector3(.42, .19, .32), Math.min(1, dt * 6)); }
@@ -50,7 +50,7 @@ FB.createLobby = V => {
     for (let i = 0; i < n; i++) {
       const u = (i + .5) / n, w = i / n * Math.PI * 2; let a = A ? FB.pose.sample(anim, .06 + u * .88, flip) : anim === 'guard' ? FB.pose.guard(w, .35, 0, 0) : anim === 'run' ? FB.pose.dribble(w, 1, 0, 0, 0, 0) : FB.pose.dribble(w, .5, 0, 0, 0, .6);
       baker.apply(a, 1); baker.update(0, 0, 0, anim === 'mars' ? 0 : anim === 'guard' ? .5 : .75); bb.visible = anim !== 'guard'; const hit = A && A.hit !== undefined ? A.hit / A.dur : .5, f = (u - hit) * 3; const sx = flip ? -1 : 1;
-      if (/kick|cross|pass|super/.test(anim)) bb.position.set(u < hit ? .24 : .24 + f * 1.1, .2 + (u < hit ? 0 : f * (anim === 'pass' ? 0 : .55)), u < hit ? .42 : .42 + f * 1.6); else if (anim === 'header') bb.position.set(.3 + Math.abs(f) * .5, 1.7 + (u < hit ? -f * .5 : -f * .3), .4 + Math.abs(f) * .5); else if (foot[anim] !== undefined) bb.position.set(.55, .2, .95); else bb.position.set(Math.sin(w) * .22 * sx, .2, .42 + Math.cos(w) * .08);
+      if (FB.CONTACT[anim]) { const ct = FB.CONTACT[anim], lx = -ct[0] * sx, g = Math.max(0, f), lz = ct[2] + g * 1.7, c7 = Math.cos(.75), s7 = Math.sin(.75); bb.position.set(lx * c7 + lz * s7, ct[1] + g * (anim === 'pass' ? 0 : .55), lz * c7 - lx * s7); } else if (anim === 'header') bb.position.set(.3 + Math.abs(f) * .5, 1.7 + (u < hit ? -f * .5 : -f * .3), .4 + Math.abs(f) * .5); else if (foot[anim] !== undefined) bb.position.set(.55, .2, .95); else bb.position.set(Math.sin(w) * .22 * sx, .2, .42 + Math.cos(w) * .08);
       pc.position.set(0, 1.05, 4.6); pc.lookAt(anim === 'slide' ? .2 : .12, anim === 'slide' ? .55 : .86, 0); if (anim === 'slide') { pc.position.z = 4; } V.r.render(sc, pc); x.drawImage(gl, 0, gl.height - s * q, s * q, s * q, i * S, 0, S, S);
     }
     V.r.setScissorTest(false); V.r.setViewport(0, 0, V.w, V.h); FB.light.out.value = out; const url = c.toDataURL('image/webp', .85); strips.set(key, url); if (strips.size > 60) strips.delete(strips.keys().next().value); return url;

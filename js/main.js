@@ -31,7 +31,7 @@ const shake = v => { V.shake = Math.max(V.shake, v); };
 const cineLook = p => { const l = V.look(p.side, p.slot, { us: { kit: FB.KITS[save.kit].kit, trim: FB.KITS[save.kit].trim }, op: G.op.kits }); return l; };
 function cine(p, kind, skill, go) {
   G.busy = true; $('.hud').style.visibility = 'hidden'; G.M.input.x = G.M.input.z = 0; U.eagle(false); U.clearFx(); V.showPaths(null); const o = { team: isUs(p) ? save.team : G.op.kits.name, name: G.M.nm(p), skill }; const M = G.M;
-  G.cine = FB.playCine(V, { look: cineLook(p), kind, flip: p.slot === 'BY', short: !isUs(p) || save.opt.fast }, e => U.cine(e, o), () => { G.cine = null; if (!G || G.M !== M) return; G.busy = false; const h = $('.hud'); if (h) h.style.visibility = ''; go(); });
+  G.cine = FB.playCine(V, { look: cineLook(p), kind, flip: FB.lefty(p.slot), short: !isUs(p) || save.opt.fast }, e => U.cine(e, o), () => { G.cine = null; if (!G || G.M !== M) return; G.busy = false; const h = $('.hud'); if (h) h.style.visibility = ''; go(); });
 }
 const EV = {
   kickoff() { V.setMode('follow', null); S.play('whistle'); G.M.P.forEach(p => { p.cel = null; }); V.rec = []; },
