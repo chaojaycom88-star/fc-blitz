@@ -61,8 +61,8 @@ FB.createView = canvas => {
     const M = V.M, b = M.ball, own = b.owner === p, pl = p.v; let a, k = 1 - Math.exp(-dt * 18);
     if (p.act) { a = FB.pose.sample(p.act, clamp(p.at / p.ad, 0, 1), p.flip); k = 1 - Math.exp(-dt * 34); }
     else if (M.phase === 'goal' && p.cel) { a = p.cel === 'plane' ? FB.pose.plane(p.ph) : p.cel === 'dance' ? FB.pose.dance(M.t) : p.cel === 'sad' ? FB.pose.sample('sad', (M.pt % 3) / 3) : FB.pose.sample(p.cel, clamp((p.celT += dt) / FB.ANIMS[p.cel].dur, 0, 1)); }
-    else if (own && (!p.gk || p.fly)) { const f = M.near(M.outfield(p.side === 'us' ? 'op' : 'us'), p), low = f ? clamp((4 - Math.hypot(f.x - p.x, f.z - p.z)) / 2.4, 0, 1) : 0; p.low = lerp(p.low || 0, low, Math.min(1, dt * 6)); a = FB.pose.dribble(p.ph, clamp(p.spd / 6, 0, 1), M.t, p.seed, p.lean, p.low); }
-    else if (own && p.gk) { a = FB.pose.sample('catch', 1); }
+    else if (own && (!p.gk || p.fly || p.feet)) { const f = M.near(M.outfield(p.side === 'us' ? 'op' : 'us'), p), low = f ? clamp((4 - Math.hypot(f.x - p.x, f.z - p.z)) / 2.4, 0, 1) : 0; p.low = lerp(p.low || 0, low, Math.min(1, dt * 6)); a = FB.pose.dribble(p.ph, clamp(p.spd / 6, 0, 1), M.t, p.seed, p.lean, p.low); }
+    else if (own && p.gk) { a = FB.pose.sample('catch', 1); if (p.spd > .4) a = FB.pose.carry(FB.pose.move(p.ph, clamp(p.spd / 6.2, 0, 1), M.t, p.seed, false), a); }
     else { const o = b.owner, near = o && o.side !== p.side && Math.hypot(o.x - p.x, o.z - p.z) < 5; a = near && p.spd < 4.2 || p.gk && Math.abs(b.z) > 6 && b.z * p.dir < 0 && p.spd < 3 ? FB.pose.guard(p.ph, clamp(p.spd / 6, 0, 1), M.t, p.seed) : FB.pose.move(p.ph, clamp(p.spd / 6.2, 0, 1.1), M.t, p.seed, p.back); if (p.lean) a[2] -= p.lean * .22; }
     if (p.cutT > .05) { a[40] -= .1; a[2] += p.lean * .3; }
     pl.apply(a, k);
@@ -81,7 +81,7 @@ FB.createView = canvas => {
     else if (m === 'goal' && f) { const p = f.p, a = V.mt * .55 + (f.a0 || 0); gp.set(p.x + Math.sin(a) * 4.1, 1.5 + V.mt * .12, p.z + Math.cos(a) * 4.1); gt.set(p.x, 1.05, p.z); k = 4; F = 48; }
     else if (m === 'opgoal') { gp.set(4, 3, 9); gt.set(b.x, 1, L); k = 3; }
     else { // 따라가기: 공격 방향 앞쪽을 넓게
-      const o = b.owner, x = o ? lerp(b.x, o.x, .5) : b.x, dirz = o ? o.dir : 0; const lx = clamp(x * .8, -6.2, 6.2), z = clamp(b.z, -L + 1.5, L - 1); const cz = Math.min(z + 8.1, 20.6); gp.set(lx, 6.9 + (z + 8.1 - cz) * .55, cz); gt.set(lx, .5, z - 2.7 + dirz * .8); k = 4.2; F = 56; O = V.pad || 0; }
+      const o = b.owner, x = o ? lerp(b.x, o.x, .5) : b.x, dirz = o ? o.dir : 0; const lx = clamp(x * .8, -6.2, 6.2), z = clamp(b.z, -L + 1.5, L - 1); const cz = Math.min(z + 8.1, 20.6); gp.set(lx, 6.9 + (z + 8.1 - cz) * .55, cz); gt.set(lx, .5, z - 2.7 + dirz * .8); k = 4.2; F = 56; O = (V.pad || 0) + (V.pad && o && o.gk && o.side === 'us' ? clamp((o.z - 6) / 8, 0, 1) * .17 : 0); }
     const e = 1 - Math.exp(-dt * k); cp.lerp(gp, e); ct.lerp(gt, e); fov += (F - fov) * e; off += (O - off) * e; cam.position.copy(cp); if (V.shake > 0) { V.shake = Math.max(0, V.shake - dt * 1.7); const s = V.shake * V.shake * .3; cam.position.x += (R() - .5) * s; cam.position.y += (R() - .5) * s; }
     cam.fov = fov; if (Math.abs(off) > .001) cam.setViewOffset(V.w, V.h, 0, off * V.h, V.w, V.h); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.lookAt(ct); cam.updateMatrixWorld();
   }
@@ -93,7 +93,7 @@ FB.createView = canvas => {
 
   // ---- 한 프레임 ----
   function ballView(b, dt) {
-    ball.visible = true; ball.position.set(b.x, b.y - .02, b.z); const kp = b.owner; if (kp && kp.gk && !kp.fly && kp.v && !kp.wind) { V.hd = Math.min(1, (V.hd || 0) + dt * 9); kp.v.root.updateMatrixWorld(); kp.v.hands(v1); v2.copy(ball.position); ball.hold(v1); if (V.hd < 1) ball.position.lerpVectors(v2, ball.position.clone(), V.hd); } else V.hd = 0; // 골레이로가 잡은 볼은 두 손 사이에
+    ball.visible = true; ball.position.set(b.x, b.y - .02, b.z); const kp = b.owner; if (kp && kp.gk && !kp.fly && !kp.feet && kp.v && !kp.wind) { V.hd = Math.min(1, (V.hd || 0) + dt * 9); kp.v.root.updateMatrixWorld(); kp.v.hands(v1); v2.copy(ball.position); ball.hold(v1); if (V.hd < 1) ball.position.lerpVectors(v2, ball.position.clone(), V.hd); } else V.hd = 0; // 골레이로가 잡은 볼은 두 손 사이에
     const sp = Math.hypot(b.vx, b.vz); v1.set(b.vz, 0, -b.vx); if (sp > .05) { v1.normalize(); ball.ball.rotateOnWorldAxis(v1, (b.spin || sp * 3) * dt * 1.5); } bshadow.position.set(b.x - FB.light.L.x * b.y * .6, .02, b.z - FB.light.L.z * b.y * .6); bshadow.scale.setScalar(.6 + b.y * .1); bshadow.material.opacity = clamp(.55 - b.y * .1, .12, .55);
     const s3 = Math.hypot(b.vx, b.vy || 0, b.vz), on = !b.owner && s3 > 7; th.unshift([b.x, b.y, b.z, on ? clamp((s3 - 6) / 14, .15, 1) : 0]); if (th.length > TN) th.pop(); v2.copy(cam.position);
     for (let i = 0; i < TN; i++) { const h = th[i] || th[th.length - 1], n = th[Math.min(i + 1, th.length - 1)]; v1.set(h[0] - n[0], h[1] - n[1], h[2] - n[2]); v3.set(v2.x - h[0], v2.y - h[1], v2.z - h[2]); v1.cross(v3).normalize().multiplyScalar(.17 * (1 - i / TN)); tp.set([h[0] + v1.x, h[1] + v1.y, h[2] + v1.z, h[0] - v1.x, h[1] - v1.y, h[2] - v1.z], i * 6); ta[i * 2] = ta[i * 2 + 1] = h[3] * (1 - i / TN) * .8; } tg.attributes.position.needsUpdate = tg.attributes.a.needsUpdate = true;

@@ -16,12 +16,13 @@ FB.createMatch = cfg => {
   };
   const diff = cfg.idx / FB.LAST, PL = { us: FB.planOf(cfg.plan), op: FB.planOf(cfg.opp.plan) };
   M.plan = PL; M.brk = { us: -9, op: -9 }; // brk: 볼을 뺏은 뒤 3초 동안의 역습
-  const edge = s => FB.edge(PL[s].line, PL[s === 'us' ? 'op' : 'us'].atk), tired = s => (M.half > 1 && PL[s].line === 'high' ? .955 : M.half > 1 && PL[s].mark === 'zone' ? 1.015 : 1);
+  // adv: s가 수비할 때의 상성 + 운영별 기본 보정
+  const FM = s => (s === 'us' ? cfg.tactic : cfg.opp.tactic || 'diamond'), edge = s => { const o = s === 'us' ? 'op' : 'us'; return FB.edge(PL[s], FM(s), PL[o], FM(o)); }, adv = s => { const o = s === 'us' ? 'op' : 'us'; return edge(s) + FB.LEVEL.line[PL[s].line] + FB.LEVEL.atk[PL[o].atk]; }, tired = s => (M.half > 1 && PL[s].line === 'high' ? .955 : M.half > 1 && PL[s].mark === 'zone' ? 1.015 : 1);
   const flying = s => PL[s].power === 'on' && M.half === 2 && !M.golden && M.clock < cfg.half * .36 && M.score[s === 'us' ? 0 : 1] < M.score[s === 'us' ? 1 : 0], breaking = s => PL[s].atk === 'fast' && M.t < M.brk[s];
   M.setPlan = (p, t) => { PL.us = FB.planOf(p); if (t) cfg.tactic = t; M.P.forEach(q => { q.tgt = null; }); }; M.flying = flying;
   const emit = (type, d = {}) => M.on(type, d);
   const mk = (side, slot) => {
-    const o = cfg.opp.ovr, s = side === 'us' ? cfg.stats[slot] : { BY: [8, 0, -6, -10, 2], HY: [-2, 8, -4, -8, 5], KIRA: [-2, 2, 8, -6, 6], JW: [-8, -3, 3, 9, -4], JAY: [-12, -4, 0, 9, -6] }[slot].map(v => v + o);
+    const o = cfg.opp.ovr, s = side === 'us' ? cfg.stats[slot] : { BY: [8, 0, -6, -10, 2], HY: [-2, 8, -4, -8, 5], KIRA: [-2, 2, 8, -6, 6], JW: [-8, -3, 3, 9, -4], JAY: [-12, -7, 0, 9, -14] }[slot].map(v => v + o);
     return {
       id: side + slot, side, slot, gk: slot === 'JAY', dir: side === 'us' ? -1 : 1, s, x: 0, z: 0, vx: 0, vz: 0, h: side === 'us' ? Math.PI : 0, ph: R() * 6, spd: 0,
       act: null, at: 0, ad: 1, flip: false, stun: 0, frozen: 0, burst: 0, safe: 0, cd: 0, think: R() * .3, hold: 0, boost: 0, phantom: 0, run: null, tgt: null, tgtT: 0, dive: null, seed: R() * 9, drib: 0, stam: 1, lean: 0, wind: null,
@@ -42,11 +43,12 @@ FB.createMatch = cfg => {
   const direct = () => cfg.mode === 'direct' && !cfg.auto;
 
   // ---- 볼 ----
+  const hands = p => p.gk && !p.fly && !p.feet; // 골레이로가 손으로 볼을 든 상태. 백패스는 발로만 다룬다
   function release(p) { b.owner = null; b.last = p; b.lastT = M.t; b.curve = 0; b.shot = null; b.pass = null; }
   function give(p) {
-    const prev = b.owner, ps = b.pass, by = b.y; b.owner = p; b.shot = null; p.wind = null; b.vx = b.vy = b.vz = 0; b.curve = 0;
+    const prev = b.owner, ps = b.pass, by = b.y; b.owner = p; b.shot = null; b.loose = null; p.wind = null; b.vx = b.vy = b.vz = 0; b.curve = 0;
     if (b.pass) { const from = b.pass.from; if (from.side === p.side && from !== p) { if (p.side === 'us') { M.st.passes++; gauge(4); } emit('passok', { p }); } else if (from.side !== p.side) { emit('cut', { p }); if (p.side === 'us') { M.st.steals++; gauge(12); } } b.pass = null; }
-    if (p.gk) p.hold = p.fly ? .45 : .9; p.think = .35; p.drib = 0; if (prev ? prev.side !== p.side : b.last && b.last.side !== p.side) { M.brk[p.side] = M.t + 3; if (PL[p.side].atk === 'fast' && M.phase === 'play') { p.think = .12; M.P.forEach(q => { if (q.side === p.side) q.tgt = null; }); } }
+    if (p.gk) p.feet = !!(ps && ps.from.side === p.side); if (p.gk && p.side === 'us' && direct()) p.hold = 4; else if (p.gk) p.hold = p.fly ? .45 : clamp(.9 - (p.s[2] - 70) * .014, .45, 1.05); p.think = .35; p.drib = 0; if (prev ? prev.side !== p.side : b.last && b.last.side !== p.side) { M.brk[p.side] = M.t + 3; if (PL[p.side].atk === 'fast' && M.phase === 'play') { p.think = .12; M.P.forEach(q => { if (q.side === p.side) q.tgt = null; }); } }
     if (p.side === 'us') { M.ctrl = p; if (!prev || prev.side !== 'us') M.sinceChoice = .9; } else if (!prev || prev.side !== 'op') M.sinceChoice = 0;
     if (ps && ps.from.side === p.side && p === ps.to && p.side === 'us') {
       if (ps.wall && able(ps.wall)) { const w = ps.wall; M.sinceChoice = -1.2; pass(p, w, { safe: ps.wok, cut: !ps.wok, lead: 4.5, quick: true }); emit('word', { p, text: '원투!', good: 1 }); return; }
@@ -72,22 +74,35 @@ FB.createMatch = cfg => {
     }
     return best;
   }
-  M.aimReceiver = () => { const p = M.ctrl; return p && b.owner === p ? receiver(p, M.input.x, M.input.z) : null; };
+  // 직접 조작: 조이스틱을 민 방향에서 가장 가까운 동료. 방향에서 벗어날수록 멀리 있는 것으로 친다
+  function aimed(p, dx, dz) {
+    const l = hyp(dx, dz); if (l < .15) return null; let best = null, bs = 1e9;
+    for (const q of team(p.side)) {
+      if (q === p || !able(q)) continue; const ax = q.x - p.x, az = q.z - p.z, d = hyp(ax, az); if (d < 1.2) continue;
+      const g = Math.acos(clamp((ax * dx + az * dz) / d / l, -1, 1)), c = (d + 1.5) * (1 + 1.6 * g * g) + (g > .8 ? 14 + (g - .8) * 30 : 0) + (q.gk && !q.fly ? 2.5 : 0); if (c < bs) { bs = c; best = q; }
+    }
+    return best;
+  }
+  // 측면 깊은 곳에서 띄우면 크로스: 골문 앞에 있거나 곧 들어올 동료에게
+  const inCross = p => !p.gk && Math.abs(p.x) > 3.6 && Math.abs(goalZ(p) - p.z) < 10.5, crossTo = p => { let g = null, bs = 1e9; for (const q of out(p.side)) { if (q === p || !able(q)) continue; const c = hyp(q.x + Math.sign(p.x) * 1.2, goalZ(p) - p.dir * 5 - q.z); if (c < 7.5 && c < bs) { bs = c; g = q; } } return g; };
+  M.crossOk = () => { const p = M.ctrl; return !!(p && b.owner === p && inCross(p) && crossTo(p)); };
+  const target = (p, lob) => aimed(p, M.input.x, M.input.z) || receiver(p, 0, 0, lob);
+  M.aimReceiver = () => { const p = M.ctrl; return p && b.owner === p && !p.wind ? target(p) : null; };
   function pass(p, q, o = {}) {
     p.h = Math.atan2(q.x - p.x, q.z - p.z); emit('windup', { p, q, kind: o.lob ? 'lob' : 'pass' });
-    if (o.quick) { act(p, 'pass', FB.lefty(p.slot)); p.at = .1; doPass(p, q, o); } else swing(p, p.gk && !p.fly ? 'throw' : o.lob ? 'cross' : 'pass', FB.lefty(p.slot), p.gk && !p.fly ? .12 : o.lob ? .1 : .05, () => doPass(p, q, o));
+    if (o.quick) { act(p, 'pass', FB.lefty(p.slot)); p.at = .1; doPass(p, q, o); } else swing(p, hands(p) ? 'throw' : o.lob ? 'cross' : 'pass', FB.lefty(p.slot), hands(p) ? .12 : o.lob ? .1 : .05, () => doPass(p, q, o));
   }
   function doPass(p, q, o) {
     const d0 = dist(p, q), v = 9.5 + d0 * .55; let T = d0 / v;
     let tx = q.x + q.vx * T * .9, tz = q.z + q.vz * T * .9;
-    if (o.lob) { T = clamp(.55 + d0 * .035, .7, 1.25); const adv = clamp(3 + q.s[1] * .02, 2, 5) * p.dir; tx = clamp(q.x + q.vx * T * .5, -W + 1.2, W - 1.2); tz = clamp(q.z + q.vz * T * .4 + adv, -L + 2.5, L - 2.5); }
+    if (o.lob) { T = clamp(.55 + d0 * .035, .7, 1.25); const adv = (o.aim ? 1.2 : clamp(3 + q.s[1] * .02, 2, 5)) * p.dir; tx = clamp(q.x + q.vx * T * .5, -W + 1.2, W - 1.2); tz = clamp(q.z + q.vz * T * .4 + adv, -L + 2.5, L - 2.5); }
     if (o.lead) { tz += p.dir * o.lead; } if (o.cross) { tx = clamp(-Math.sign(p.x) * (1 + R() * 1.4), -W + 1, W - 1); tz = p.dir * (L - 4.2 - R() * 1.6); T = clamp(.6 + hyp(tx - p.x, tz - p.z) * .04, .75, 1.15); }
     tx = clamp(tx, -W + .4, W - .4); tz = clamp(tz, -L + .6, L - .6); p.h = Math.atan2(tx - p.x, tz - p.z);
-    const err = o.safe || M.chrono > 0 ? 0 : (1 - p.s[2] / 110) * d0 * .1; tx += (R() - .5) * err; tz += (R() - .5) * err;
+    const err = o.safe || M.chrono > 0 ? 0 : (1 - p.s[2] / 110) * d0 * (o.aim ? .035 : .1); tx += (R() - .5) * err; tz += (R() - .5) * err;
     if (o.lob) kick(p, tx, o.cross ? .95 : .3, tz, T); else { T = hyp(tx - b.x, tz - b.z) / v; kick(p, tx, .2, tz, T); b.vy = Math.min(b.vy, 1.4); b.vx *= 1.12; b.vz *= 1.12; }
     b.pass = { from: p, to: q, lob: !!o.lob, safe: !!o.safe || (p.side === 'us' && M.chrono > 0), cut: null, x: tx, z: tz, t: M.t + T };
-    b.pass.cross = o.cross; b.pass.wall = o.wall; b.pass.wok = o.wok;
-    q.run = { x: tx, z: tz, until: M.t + T + .25, v: o.cross ? Math.max(7, hyp(q.x - tx, q.z - tz) / T * 1.08) : 0 };
+    b.pass.aim = !!o.aim; b.pass.cross = o.cross; b.pass.wall = o.wall; b.pass.wok = o.wok;
+    q.run = { x: tx, z: tz, until: M.t + T + .25, v: o.cross ? Math.max(7, hyp(q.x - tx, q.z - tz) / T * 1.08) : o.aim ? clamp(hyp(q.x - tx, q.z - tz) / T * 1.15, 4, 8) : 0 };
     if (o.wall) o.wall.run = { x: clamp(o.wall.x + (o.wside || 1) * 1.6, -W + 1, W - 1), z: clamp(o.wall.z + p.dir * 6.5, -L + 3, L - 3), until: M.t + 2, v: 8 };
     if (o.cut) { // 읽힌 패스: 수비수가 길목으로 뛰어들어 끊음
       const f = near(out(other(p.side)), { x: lerp(p.x, tx, .6), z: lerp(p.z, tz, .6) }, able);
@@ -104,7 +119,7 @@ FB.createMatch = cfg => {
   function doShoot(p, o) {
     const gz = goalZ(p), gk = gkOf(other(p.side)), pw = o.power ?? .8, d = hyp(p.x, gz - p.z), perfect = o.perfect ?? (pw >= .72 && pw <= .9);
     let tx = o.ax != null && Math.abs(o.ax) > .15 ? clamp(o.ax * 1.25, -1, 1) * (GW - .3) : (gk.x > .15 ? -1 : gk.x < -.15 ? 1 : R() < .5 ? -1 : 1) * (GW - .35 - R() * .7);
-    let ty = pw > .93 ? 1.6 + (pw - .93) * 7 : .25 + pw * 1.7 * (.5 + R() * .6), sig = perfect ? .1 : clamp(.18 + d * .035 + (80 - p.s[0]) * .008, .12, 1);
+    let ty = pw > .93 ? 1.6 + (pw - .93) * 7 : .25 + pw * 1.7 * (.5 + R() * .6), sig = perfect ? .1 : clamp((.18 + d * .035 + (80 - p.s[0]) * .008) * (1 + adv(other(p.side)) * .15), .12, 1.1);
     const f = near(out(other(p.side)), p); if (f && dist(f, p) < 1.3 && !perfect) sig += .3;
     if (o.boost || p.boost > 0) sig *= .5;
     tx += (R() - .5) * 2 * sig; ty = Math.max(.15, ty + (R() - .5) * sig);
@@ -118,22 +133,24 @@ FB.createMatch = cfg => {
     }
     if (o.super) { tx = (gk.x > 0 ? -1 : 1) * (GW - .4); ty = 1 + R() * .8; v = 30; }
     p.h = Math.atan2(tx - p.x, gz - p.z); p.boost = 0;
-    if (o.style === 'chip') { v = 11; if (o.force === 'goal') ty = 1.2; } if (o.style === 'curl') v = Math.min(v, 19); if (o.style === 'power') v += 4; if (o.op) v *= 1.15;
+    const chip = o.style === 'chip' && !o.force; if (chip) { v = hyp(tx - b.x, gz - b.z) / clamp(.62 + d * .038, .72, 1.35); ty = .75 + pw * .75 + (R() - .5) * sig * .8; } // 칩샷: 높이 띄워 골레이로 머리 위로. 힘이 너무 세면 골대를 넘긴다
+    else if (o.style === 'chip') { v = 11; if (o.force === 'goal') ty = 1.2; } if (o.style === 'curl') v = Math.min(v, 19); if (o.style === 'power') v += 4; if (o.op) v *= 1.15;
     const D = hyp(tx - b.x, gz - b.z), T = D / v; kick(p, tx, ty, gz, T);
     if (o.style === 'curl') { b.curve = -Math.sign(tx || 1) * 16; b.vx -= b.curve * T / 2; }
-    else if (!o.super && D > 7 && !o.force) { b.curve = (R() - .5) * 5; b.vx -= b.curve * T / 2; }
+    else if (!o.super && !chip && D > 7 && !o.force) { b.curve = (R() - .5) * 5; b.vx -= b.curve * T / 2; }
     b.shot = { by: p, side: p.side, super: !!o.super, perfect, t0: M.t, T, tx, ty, op: !!o.op, force: o.force || null, style: o.style || (o.volley ? 'volley' : ''), gkT: 0, done: false, d };
     M.st.shots[p.side === 'us' ? 0 : 1]++; if (p.side === 'us') gauge(6);
     emit('shot', { p, super: !!o.super, perfect, d, style: b.shot.style });
     planSave(gk, o.super);
   }
   function planSave(gk, sup) {
-    const s = b.shot, on = Math.abs(s.tx) < GW + .1 && s.ty < GH + .1, skill = (gk.s[3] + (gk.side === 'us' ? 0 : diff * 4)) / 100;
+    const s = b.shot, on = Math.abs(s.tx) < GW + .1 && s.ty < GH + .1, up = (gk.side === 'us' ? 0 : diff * 4) / 100 + adv(gk.side) * .1, skill = gk.s[3] / 100 + up + (s.d < 8 ? (gk.s[0] - 60) * .008 : 0), react = (gk.s[1] + 16) / 100 + up; // 선방·1대1 = 손이 닿는 범위, 반응 = 출발
     s.on = on; const T = Math.abs(gk.z - b.z) / Math.max(1, Math.abs(b.vz)), cross = b.x + b.vx * T + .5 * b.curve * T * T, slow = M.chrono > 0 && gk.side === 'op' ? .5 : 1;
-    let rd = clamp(.34 - skill * .16 + R() * .07, .12, .4), v = (2.6 + skill * 4.6) * slow, will;
-    const need = Math.abs(cross - gk.x) - .5, can = v * Math.max(0, T - rd) + .12;
+    let rd = clamp(.34 - react * .16 + R() * .07, .12, .4), v = (2.6 + skill * 4.6) * slow, will;
+    const need = Math.abs(cross - gk.x) - .5 - (gk.s[4] - 58) * .005 - (s.style === 'chip' ? 0 : clamp((Math.abs(gk.z - ownZ(gk)) - 1.9) / 1.3, 0, 1) * .5), can = v * Math.max(0, T - rd) + .12;
     will = need <= can && !(s.ty > 1.95 && R() < .5);
     if (Math.abs(gk.z - ownZ(gk)) > 4) { s.will = false; s.cross = cross; return; } // 파워플레이로 골문을 비웠다
+    if (s.style === 'chip' && !s.force) { const hz = b.y + b.vy * T - .5 * GRAV * T * T; if (hz > 1.95) will = false; else if (will && s.d > 6) will = R() < .75; } // 앞으로 나온 골레이로는 칩샷을 못 막는다
     if (sup) will = R() < clamp((s.d - 13) * .06, .03, .4) * (skill + .1);
     if (s.force) { will = s.force === 'save'; if (will) { rd = Math.min(rd, T * .4); v = Math.max(v, need / Math.max(.08, T - rd) + 1); } }
     s.will = will && on; s.cross = cross;
@@ -181,10 +198,20 @@ FB.createMatch = cfg => {
   // ---- 태클 ----
   function tackle(p, o = {}) {
     if (!able(p) || p.act) return false;
-    const c = b.owner && b.owner.side !== p.side ? b.owner : null, q = c && dist(c, p) < 5 ? { x: c.x + c.vx * .16, z: c.z + c.vz * .16 } : !b.owner && dist(b, p) < 5 ? b : { x: p.x + Math.sin(p.h), z: p.z + Math.cos(p.h) };
-    p.h = Math.atan2(q.x - p.x, q.z - p.z); const v = o.ok !== undefined ? Math.max(8.5, dist(p, q) * 3.4) : 9;
+    const c = b.owner && b.owner.side !== p.side ? b.owner : null, q = c && dist(c, p) < 5 ? aimFoot(c, .2) : !b.owner && dist(b, p) < 5 ? { x: b.x + b.vx * .16, z: b.z + b.vz * .16 } : { x: p.x + Math.sin(p.h) * 2, z: p.z + Math.cos(p.h) * 2 };
+    p.h = Math.atan2(q.x - p.x, q.z - p.z); const v = o.ok !== undefined ? clamp((dist(p, q) - .8) / .2 * 1.3, 6.5, 13) : 9;
     p.vx = Math.sin(p.h) * v; p.vz = Math.cos(p.h) * v; act(p, 'slide', R() < .5); p.tk = { ok: o.ok, hit: false }; emit('tackle', { p }); return true;
   }
+  const aimFoot = (c, t) => ({ x: c.x + c.vx * t + Math.sin(c.h) * .35, z: c.z + c.vz * t + Math.cos(c.h) * .35 }); // 태클은 몸이 아니라 발 앞의 볼을 겨눈다
+  // 태클 성공: 1) 발끝이 볼을 걷어 내고 2) 상대는 다리에 걸려 넘어지고 3) 미끄러짐이 끝나면 일어나 볼을 챙긴다
+  function hook(p, o, word) {
+    if (o) release(o); else { b.pass = null; b.shot = null; b.curve = 0; }
+    p.vx *= .6; p.vz *= .6; const T = Math.max(.2, p.ad - p.at) + .08, sl = (1 - Math.exp(-2.6 * T)) / 2.6, tx = clamp(p.x + p.vx * sl + Math.sin(p.h) * .75, -W + .7, W - .7), tz = clamp(p.z + p.vz * sl + Math.cos(p.h) * .75, -L + 1.4, L - 1.4), k = .9 / (1 - Math.exp(-.9 * T));
+    b.vx = (tx - b.x) * k; b.vz = (tz - b.z) * k; b.vy = 1.5; b.loose = { p, t: M.t + T + .7 }; p.stun = 0;
+    if (o) { o.wind = o.trick = null; o.act = null; o.burst = o.safe = 0; o.stun = 1.4; const fl = Math.cos(p.h) * (o.x - p.x) - Math.sin(p.h) * (o.z - p.z) > 0; const run = Math.max(3.4, o.spd); o.vx = Math.sin(o.h) * run; o.vz = Math.cos(o.h) * run; o.after = { t: .07, fn: () => act(o, 'fall', fl) }; }
+    if (p.side === 'us') { M.st.steals++; gauge(12); M.ctrl = p; } emit('steal', { p, c: o, word });
+  }
+  const slid = (p, o) => { const m = 1.15; p.at *= m / p.ad; p.ad = m; p.stun = 1.05; if (!o.act && !o.trick) act(o, 'hop'); }; // 헛친 태클: 상대는 볼과 함께 뛰어넘고, 태클한 선수는 바닥에 남는다
 
   // ---- 필살기 ----
   // 공격 기술은 볼을 가진 선수만, 수비 기술(아크틱 월)은 상대가 볼을 가졌을 때만, 이글 아이는 상대 슛 순간(doSave)에만 나간다
@@ -198,6 +225,7 @@ FB.createMatch = cfg => {
     }
     if (!able(wall) || wall.ultRun || o && o.gk) return { p: wall, why: '지금은 쓸 수 없어요' }; if (dist(wall, b) > 12) return { p: wall, why: `${M.nm(wall)}${FB.josa(M.nm(wall), '가')} 볼에서 너무 멀어요` }; return { p: wall };
   };
+  M._tackle = tackle; M._give = give; M._shoot = shoot;
   M.canUlt = () => { if (M.gauge < 100 || M.phase !== 'play' || b.dead || b.shot || b.owner && b.owner.ultRun) return null; const u = M.ultWhy(); return u.why ? null : u.p; };
   M.ult = () => { const p = M.canUlt(); if (!p) return false; M.ctrl = p; M.gauge = 0; M.st.ults++; M.choice = null; M.sinceChoice = -.6; p.wind = p.after = p.duel = p.keep = null; p.ultRun = true; emit('ult', { p, kind: FB.SQUAD[p.slot].ult, go: () => fireUlt(p, FB.SQUAD[p.slot].ult) }); return true; };
   let autoT = 1; // 자동 모드: 기술마다 제값을 하는 순간에만 쓴다
@@ -235,7 +263,7 @@ FB.createMatch = cfg => {
   function shotPct(p, f, d) { return 82 - Math.max(0, d - 4) * 4.6 + sk(p, 0, .9) - Math.max(0, Math.abs(p.x) / Math.max(1, d) - .55) * 40 - (f && dist(f, p) < 1.6 ? 9 : 0) + (p.boost > 0 ? 14 : 0); }
 
   function atkSit(p) {
-    bonus = -edge('op') * 3;
+    bonus = -edge('op') * 4;
     const foes = oppOf('us').filter(able), f = near(foes, p), df = f ? dist(f, p) : 9, d = hyp(p.x, goalZ(p) - p.z), gk = gkOf('op'), mates = out('us').filter(m => m !== p && able(m));
     const ahead = foes.filter(m => (m.z - p.z) * p.dir > .3 && Math.abs(m.x - p.x) < 7), fwd = mates.filter(m => (m.z - p.z) * p.dir > -2), crowd = foes.filter(m => dist(m, p) < 3.4).length;
     const tid = cfg.equip[p.slot], tk = FB.TRICKS[tid], q = receiver(p, 0, 0) || mates[0], back = mates.slice().sort((x, y) => (x.z - y.z) * p.dir)[0], far = mates.slice().sort((x, y) => (y.z - x.z) * p.dir)[0], fn = f ? M.nm(f) : '';
@@ -302,7 +330,7 @@ FB.createMatch = cfg => {
   }
 
   function defSit(p, c) {
-    bonus = edge('us') * 3;
+    bonus = edge('us') * 4;
     const cn = M.nm(c), d = hyp(c.x, L - c.z), foes = out('op').filter(m => m !== c), ours = out('us').filter(m => m !== p && able(m)), behind = ours.filter(m => m.z > c.z + .5).length, run = foes.filter(m => m.z > c.z - 2).length;
     const base = sk(p, 3) - (c.named ? 5 : 0), tgt = foes.slice().sort((x, y) => y.z - x.z)[0], s = Math.sign(c.vx || c.x || 1) || 1, face = Math.cos(c.h) < -.15, line = (...a) => pick(a);
     const press = (kind, ok, side) => { p.duelD = { k: c, ok, kind, t: 1.4, side }; };
@@ -314,7 +342,7 @@ FB.createMatch = cfg => {
       const near0 = near(ours, c);
       return { kind: 'def', p, foe: c, sit: 'shot', title: '슛 각도가 열렸다', text: line(`${cn}${FB.josa(cn, '가')} 골문을 노려본다. 슛이 온다!`, `위험한 위치다! ${cn}의 다리가 올라간다.`), options: [
         opt('block', '몸 던져 막기', '슛 코스를 온몸으로 가린다', 62 + base, '위험', 'wall', [pt(p), { x: lerp(c.x, 0, .25), z: lerp(c.z, L, .25) }], ok => { act(p, 'wall', R() < .5); p.x = lerp(c.x, 0, .16); p.z = lerp(c.z, L, .16); p.h = Math.atan2(c.x - p.x, c.z - p.z); shoot(c, { power: .8, force: ok ? 'save' : undefined }); const t0 = M.t; p.after = null; c.wind && (c.wind.fn = (g => () => { g(); if (ok && b.shot) b.shot.blk = p; })(c.wind.fn)); return t0; }),
-        opt('close', '각도 좁히기', `${FB.nameOf('JAY')}${FB.josa(FB.nameOf('JAY'), '와')} 함께 코스를 지운다`, 72 + base * .8, '보통', 'guard', [pt(p), { x: lerp(c.x, 0, .3), z: lerp(c.z, L, .3) }], ok => { p.run = null; shoot(c, { power: .7, force: ok ? pick(['save', 'miss', 'save']) : undefined }); }),
+        opt('close', '각도 좁히기', `${FB.nameOf('JAY')}${FB.josa(FB.nameOf('JAY'), '와')} 함께 코스를 지운다`, 72 + base * .8 + (gkOf('us').s[0] - 60) * .3, '보통', 'guard', [pt(p), { x: lerp(c.x, 0, .3), z: lerp(c.z, L, .3) }], ok => { p.run = null; shoot(c, { power: .7, force: ok ? pick(['save', 'miss', 'save']) : undefined }); }),
         slide(-2)].concat(near0 && dist(near0, c) < 6 ? [opt('double', '둘이서 에워싸기', `${M.nm(near0)}${FB.josa(M.nm(near0), '와')} 협력 수비`, 66 + base, '보통', 'poke', [pt(near0), pt(c), pt(p)], ok => { near0.duelD = { k: c, ok: false, kind: 'press', t: .9 }; press('poke', ok, s); })] : []) };
     }
     if (face) return { kind: 'def', p, foe: c, sit: 'back', title: '상대가 등을 돌렸다', text: line(`${cn}${FB.josa(cn, '가')} 등지고 볼을 받았다. 돌아서면 위험하다.`, '지금 뒤에서 붙으면 앞을 못 본다!'), options: [opt('press', '바짝 붙기', '돌아서지 못하게 밀어붙인다', 66 + base, '보통', 'guard', [pt(p), pt(c)], ok => press('press', ok)), opt('tackle', '앞으로 돌아 뺏기', '성공하면 완전한 역습 찬스', 48 + base, '위험', 'slide', [pt(p), { x: c.x + s, z: c.z - .6 }], ok => press('tackle', ok)), delay] };
@@ -333,20 +361,25 @@ FB.createMatch = cfg => {
   const mine = () => M.ctrl && b.owner === M.ctrl, ready = () => M.phase === 'play' && able(M.ctrl) && !M.ctrl.wind;
   const wait = u => { if (M.phase === 'play' && M.ctrl && !mine() && b.owner?.side !== 'op') { M.buf = { ...u, t: M.t + .7 }; emit('buffer', u); } }; // 볼이 오기 전에 누르면 기억했다가 원터치로
   M.cmd = {
-    pass(lob, quick) { if (!mine()) return wait({ k: 'pass', lob }); if (!ready()) return; const p = M.ctrl, q = receiver(p, M.input.x, M.input.z, lob); if (q) { const x = lob && Math.abs(p.x) > 4.5 && hyp(p.x, goalZ(p) - p.z) < 13; pass(p, q, { lob, quick, cross: x }); } },
-    shoot(pw) { if (!mine()) return wait({ k: 'shoot', pw }); if (!ready()) return; const p = M.ctrl; if (p.gk) return M.cmd.pass(true); shoot(p, { power: pw, ax: M.input.x }); },
+    pass(lob, quick) { const o = b.owner; if (M.off && o && o.side === 'us' && o !== M.ctrl) { if (M.phase === 'play' && able(o) && !o.wind && !o.act) { const q = M.ctrl; M.off = null; emit('word', { p: q, text: '여기!', good: 1 }); pass(o, q, { lob, aim: true }); } return; } if (!mine()) return wait({ k: 'pass', lob }); if (!ready()) return; const p = M.ctrl, c = lob && inCross(p) ? crossTo(p) : null, q = c || target(p, lob); if (q) { const x = !!c; if (x) emit('word', { p, text: '크로스!', good: 1 }); pass(p, q, { lob, quick, cross: x, aim: true }); } },
+    shoot(pw, chip) { if (!mine()) return wait({ k: 'shoot', pw }); if (!ready()) return; const p = M.ctrl; if (p.gk) return M.cmd.pass(true); shoot(p, chip ? { power: pw, ax: M.input.x, style: 'chip', perfect: false } : { power: pw, ax: M.input.x }); },
     // dir: 버튼을 민 방향. 좌우 = 장착 개인기를 그쪽으로, 아래 = 끌어 돌기, 위 = 치고 나가기
-    trick(dir) { if (!mine() || !ready() || M.ctrl.gk) return; const p = M.ctrl, s = dir === 'l' ? -1 : dir === 'r' ? 1 : 0, side = s ? Math.sign(Math.cos(p.h) * s) || 1 : 0; if (dir === 'd') trick(p, 'vturn'); else if (dir === 'u') trick(p, 'step', { anim: 'feint' }); else trick(p, cfg.equip[p.slot], side ? { side } : {}); },
+    trick(dir) { if (!mine() || !ready() || M.ctrl.gk) { if (mine() && M.ctrl.gk) M.ctrl.feet = true; return; } const p = M.ctrl, s = dir === 'l' ? -1 : dir === 'r' ? 1 : 0, side = s ? Math.sign(Math.cos(p.h) * s) || 1 : 0; if (dir === 'd') trick(p, 'vturn'); else if (dir === 'u') trick(p, 'step', { anim: 'feint' }); else trick(p, cfg.equip[p.slot], side ? { side } : {}); },
     tackle() { if (M.phase === 'play' && M.ctrl && !mine()) tackle(M.ctrl); },
-    poke() { const p = M.ctrl, c = b.owner; if (M.phase !== 'play' || !p || p.act || !able(p) || !c || c.side === 'us') return; act(p, 'poke', R() < .5); p.h = Math.atan2(c.x - p.x, c.z - p.z); p.after = { t: .16, fn: () => { if (b.owner === c && !c.gk && dist(c, p) < 1.55) { if (c.safe <= 0 && R() < clamp(.5 + (p.s[3] - c.s[4]) * .01 + (c.sprint ? .15 : 0), .2, .85)) steal(p, c, '뺏었다!'); else { p.stun = .28; emit('word', { p: c, text: '버텼다', good: 0 }); } } } }; },
-    swap() { const ls = out('us').sort((x, y) => dist(x, b) - dist(y, b)), i = ls.indexOf(M.ctrl); M.ctrl = M.t - M.swT < 1.2 ? ls[(i + 1) % 4] : ls[0] === M.ctrl ? ls[1] : ls[0]; M.swT = M.t; emit('swap', {}); }
+    poke() { const p = M.ctrl, c = b.owner; if (M.phase !== 'play' || !p || p.act || !able(p) || !c || c.side === 'us') return; act(p, 'poke', R() < .5); p.h = Math.atan2(c.x - p.x, c.z - p.z); p.after = { t: .16, fn: () => { if (b.owner === c && !hands(c) && dist(c, p) < 1.55) { if (c.safe <= 0 && R() < clamp(.5 + (p.s[3] - c.s[4]) * .01 + (c.sprint ? .15 : 0), .2, .85)) steal(p, c, '뺏었다!'); else { p.stun = .28; emit('word', { p: c, text: '버텼다', good: 0 }); } } } }; },
+    swap() { // 수비: 볼에 가까운 순서로. 공격: 볼 없는 동료를 직접 움직인다(볼은 원래 선수가 알아서 지킨다)
+      const o = b.owner; if (M.phase !== 'play') return;
+      if (o && o.side === 'us') { if (o.gk || o.wind || o.ultRun) return; const ls = out('us').filter(p => p !== o && able(p)).sort((x, y) => dist(x, o) - dist(y, o)); if (!ls.length) return; const i = ls.indexOf(M.ctrl); M.ctrl = i === ls.length - 1 ? o : ls[i + 1]; M.off = M.ctrl === o ? null : { o, p: M.ctrl, t: M.t + 8 }; M.swT = M.t; emit('swap', {}); return; }
+      if (b.pass && b.pass.from.side === 'us') return; const ls = out('us').sort((x, y) => dist(x, b) - dist(y, b)), i = ls.indexOf(M.ctrl); M.ctrl = M.t - M.swT < 1.2 ? ls[(i + 1) % 4] : ls[0] === M.ctrl ? ls[1] : ls[0]; M.swT = M.t; emit('swap', {}); }
   };
 
   // ---- AI ----
-  const vmax = p => (4.5 + (p.s[1] - 50) * .034) * (p.burst > 0 ? 1.4 : 1) * (p.phantom > 0 ? 1.2 : 1) * (b.owner === p ? .9 : 1) * (p.slow > 0 ? .45 : 1) * (p.sprint ? 1.26 : 1) * tired(p.side) * (b.owner && b.owner.side === p.side && breaking(p.side) ? (PL[other(p.side)].line === 'high' ? 1.15 : 1.06) : 1);
+  const vmax = p => (4.5 + (p.s[1] - 50) * .034) * (p.burst > 0 ? 1.4 : 1) * (p.phantom > 0 ? 1.2 : 1) * (b.owner === p ? .9 : 1) * (p.slow > 0 ? .45 : 1) * (p.sprint ? 1.26 : 1) * tired(p.side) * (b.owner && b.owner.side === p.side && breaking(p.side) ? ({ high: 1.15, mid: 1.06, low: .97 }[PL[other(p.side)].line]) : 1);
   function home(p, atk) {
     if (p.fly) return { x: clamp(-b.x * .35, -4, 4), z: clamp(b.z - p.dir * 6.5, -L + 6, L - 6) };
-    if (p.gk) { const gz = ownZ(p), dx = b.x, dz = b.z - gz, d = hyp(dx, dz) || 1, o = clamp(d * .13, .5, 1.9); return { x: clamp(dx / d * o, -1.5, 1.5), z: gz + p.dir * Math.max(.45, Math.abs(dz / d) * o) }; }
+    if (p.gk && b.owner && b.owner.side === p.side && b.z * p.dir < 2) return { x: clamp(-b.x * .22, -2.2, 2.2), z: ownZ(p) + p.dir * 3.4 }; // 우리 볼이면 앞으로 나와 백패스 길을 열어 준다
+    if (p.gk) { const gz = ownZ(p), dx = b.x, dz = b.z - gz, d = hyp(dx, dz) || 1, rush = direct() && b.owner && b.owner.side !== p.side && d < 9.5 && !out(p.side).some(q => able(q) && Math.abs(q.z - gz) < Math.abs(dz) && Math.abs(q.x - dx * Math.abs(q.z - gz) / (Math.abs(dz) || 1)) < 1.3) ? 1.9 : 0, o = clamp(d * .13, .5, 1.9) + rush; // rush: 1대1이면 앞으로 나와 각을 좁힌다
+      return { x: clamp(dx / d * o, -1.5, 1.5), z: gz + p.dir * Math.max(.45, Math.abs(dz / d) * o) }; }
     const T = FB.TACTICS[p.side === 'us' ? cfg.tactic : cfg.opp.tactic || 'diamond'], Q = PL[p.side], ln = atk ? (Q.atk === 'pivo' && p.slot === 'BY' ? .05 : breaking(p.side) && p.slot !== 'JW' ? .09 : 0) : { high: M.half > 1 ? .12 : .16, mid: 0, low: -.07 }[Q.line], [f, s] = (atk ? T.atk : T.def)[p.slot], bz = (b.z * p.dir + L) / (2 * L), u = clamp(f + ln + (bz - .5) * (atk ? .5 : Q.line === 'low' ? .24 : .42), .06, .93), wx = (s - .5) * 2 * W * .92 * -p.dir;
     return { x: clamp(wx * (atk ? 1 : Q.line === 'low' ? .6 : .8) + b.x * (atk ? .08 : Q.line === 'low' ? .22 : .28), -W + .8, W - .8), z: (u * 2 - 1) * L * p.dir };
   }
@@ -373,20 +406,22 @@ FB.createMatch = cfg => {
       if (!us && p.named && p.named.ult && M.opG >= 100 && dg < (p.named.ult === 'meteor' ? 14 : 20)) { M.opG = 0; emit('opult', { p, go: () => { if (b.owner !== p) return; if (p.named.ult === 'phantom') { p.phantom = 2.4; p.burst = 2.4; p.safe = 2.4; } else if (p.named.ult === 'chrono') { out('us').forEach(q => { q.slow = 2.2; }); const q = out('op').filter(k => k !== p && able(k)).sort((x, y) => y.z - x.z)[0]; if (q) { pass(p, q, { lob: true, safe: true }); q.boost = 4; q.burst = 1.6; } } else { shoot(p, { power: .85, perfect: true, boost: true, op: true, quick: true }); } } }); return [0, 0]; }
       const ang = Math.abs(p.x) / Math.max(1, Math.abs(gz - p.z)), bk = breaking(p.side), piv = A === 'pivo' && p.slot === 'BY';
       if (Math.abs(gkOf(other(p.side)).z - gz) > 5 && dg < 26 && R() < .5) { shoot(p, { power: .8, ax: (R() - .5) * .8 }); return [0, 0]; }
-      if (dg < 12 && ang < 1.3 && !p.slow && R() < (dg < 7 ? .75 : dg < 9.5 ? (A === 'poss' ? .32 : piv ? .4 : .36) : A === 'poss' ? .05 : bk ? .16 : .1) * (df > 1.4 ? 1.2 : piv ? .85 : .65) * (.6 + sk)) { shoot(p, { power: R() < sk * .7 ? .8 : .45 + R() * .5, ax: (R() < .5 ? -1 : 1) * (.55 + R() * .4) }); return [0, 0]; }
+      if (dg < 12 && ang < 1.3 && !p.slow && R() < (dg < 7 ? .75 : dg < 9.5 ? (A === 'poss' ? .42 : piv ? .4 : .36) : A === 'poss' ? .09 : bk ? .16 : .1) * (df > 1.4 ? 1.2 : piv ? .85 : .65) * (.6 + sk)) { shoot(p, { power: R() < sk * .7 ? .8 : .45 + R() * .5, ax: (R() < .5 ? -1 : 1) * (.55 + R() * .4) }); return [0, 0]; }
       if (df < 2 && p.cd <= 0 && R() < sk * (piv ? .4 : A === 'poss' ? .24 : .34)) { trick(p, us ? cfg.equip[p.slot] : ['step', 'sole', 'croq', 'vturn'][R() * 4 | 0]); if (p.trick) return [0, 0]; }
-      if ((df < 2.4 && R() < (A === 'poss' ? .6 : .4)) || R() < (A === 'poss' ? .15 : bk ? .1 : A === 'pivo' && p.slot !== 'BY' ? .1 : .06) || (p.wantPass && R() < .7)) { const q = receiver(p, 0, 0); p.wantPass = false; if (q) { pass(p, q, { lob: laneBlock(p, q, foes) > .7 && R() < .5 }); return [0, 0]; } }
+      if ((df < 2.4 && R() < (A === 'poss' ? .52 : .4)) || R() < (A === 'poss' ? .11 : bk ? .1 : A === 'pivo' && p.slot !== 'BY' ? .1 : .06) || (p.wantPass && R() < .7)) { const q = receiver(p, 0, 0); p.wantPass = false; if (q) { pass(p, q, { lob: laneBlock(p, q, foes) > .7 && R() < .5 }); return [0, 0]; } }
     }
     let wing = us && dg > 8.5 && (p.slot === 'KIRA' || p.slot === 'HY') ? (p.slot === 'KIRA' ? -1 : 1) : 0, ax = wing ? (wing * 6.6 - p.x) * 1.2 : -p.x * .5 + Math.sin(M.t * 1.3 + p.seed) * 2.6, az = gz - p.z; const m = hyp(ax, az) || 1; ax /= m; az /= m;
     if (f && df < 3) { const w = (3 - df) / 3, ex = (p.x - f.x) / df, ez = (p.z - f.z) / df; ax += ex * w * 1.5; az += ez * w * .7; }
     if (Math.abs(p.x) > W - 1.6) ax -= Math.sign(p.x) * .8;
     const n = hyp(ax, az) || 1; return [ax / n * V * .92, az / n * V * .92];
   }
+  const throwOut = p => { const q = receiver(p, 0, p.dir * .4); if (q) pass(p, q, { lob: dist(p, q) > 11, safe: p.side === 'us' || R() < .7 }); else p.hold = .3; };
   function keeper(p, dt) {
     const fl = flying(p.side) && !b.shot; if (fl && (b.owner ? b.owner.side === p.side : b.last && b.last.side === p.side)) { if (!p.fly) { p.fly = true; emit('fly', { p }); } } else p.fly = false;
-    if (b.owner === p) { if (p.wind || p.after) return [0, 0]; if ((p.hold -= dt) <= 0) { const q = receiver(p, 0, p.dir * .4); if (q) pass(p, q, { lob: dist(p, q) > 11, safe: p.side === 'us' || R() < .7 }); else p.hold = .3; } return [0, 0]; }
+    if (b.owner === p) { if (p.wind || p.after) return [0, 0]; if ((p.hold -= dt) <= 0) throwOut(p); return [0, 0]; }
+    if (!b.owner && p.run && b.pass && b.pass.to === p && M.t < p.run.until) return seek(p, M.t < b.pass.t - .1 ? p.run : b, 6.5, .05); // 백패스 받으러 나온다
     if (p.dive && b.shot) return null;
-    if (!b.owner && !b.shot && Math.abs(b.z - ownZ(p)) < 5 && Math.abs(b.x) < 5.5 && b.y < 2) { const f = near(M.P, b, q => !q.gk && able(q)); if (!f || dist(p, b) < dist(f, b) + .8) return seek(p, meet(p, 6), 6.5, 0); }
+    if (!b.owner && !b.shot && Math.abs(b.z - ownZ(p)) < 5 && Math.abs(b.x) < 5.5 && b.y < 2) { const f = near(M.P, b, q => !q.gk && able(q)); if (!f || dist(p, b) < dist(f, b) + .8 + (p.s[4] - 58) * .02) return seek(p, meet(p, 6), 6.5, 0); }
     return seek(p, home(p), p.fly || Math.abs(p.z - ownZ(p)) > 3 ? 7 : 4.4);
   }
   function want(p, dt, role) {
@@ -397,6 +432,7 @@ FB.createMatch = cfg => {
       if (D.kind === 'poke' && d < 1.7) { p.duelD = null; const c = D.k; act(p, 'poke', D.side < 0); p.h = Math.atan2(c.x - p.x, c.z - p.z); p.after = { t: .2, fn: () => { if (b.owner !== c) return; if (D.ok) steal(p, c, '정확히 읽었다!'); else { c.burst = .8; c.safe = 1; p.stun = .7; c.vx = -Math.cos(c.h) * (D.side || 1) * 5; emit('word', { p: c, text: '제쳤다!', good: 0 }); } } }; return [0, 0]; } if (D.kind === 'press' && d < 1.05) { p.duelD = null; if (D.ok) steal(p, D.k, '뺏었다!'); else { D.k.burst = .5; D.k.safe = .6; emit('word', { p: D.k, text: '버텼다', good: 0 }); } return [0, 0]; } D.k.slow = .2; return seek(p, D.k, 8.5, 0); } }
     const o = b.owner;
     if (o === p) return carry(p, dt);
+    if (b.loose && b.loose.p === p) return seek(p, b, V * 1.05, 0);
     if (!o) { if (role.chase[p.side] === p) return seek(p, meet(p, V), V * 1.05, 0); return seek(p, home(p, b.last && b.last.side === p.side), V * .85); }
     if (o.side === p.side) return seek(p, openSpot(p), V * .92, .3);
     const gz = ownZ(p);
@@ -436,10 +472,17 @@ FB.createMatch = cfg => {
       if (p.wind && (p.wind.t -= k) <= 0) { const w = p.wind; p.wind = null; if (b.owner === p && play) w.fn(); }
       if (p.after && (p.after.t -= k) <= 0) { const w = p.after; p.after = null; if (play) w.fn(); }
       const me = direct() && p === M.ctrl; let mag = 0; p.sprint = false; if (me) { mag = hyp(M.input.x, M.input.z); p.sprint = mag > .93 && p.stam > .02 && !p.wind; } p.stam = clamp(p.stam + (p.sprint && p.spd > 3 ? -.2 : .14) * k, 0, 1);
-      let v = null;
+      let v = null; const rcv = me && !b.owner && b.pass && b.pass.aim && b.pass.to === p && M.t < b.pass.t + .5; // 패스를 받으러 가는 동안은 조이스틱이 밀지 않는다
       const lock = p.frozen > 0 || p.stun > 0 || p.ultRun || ['slide', 'fall', 'stumble', 'dive'].includes(p.act) || (p.trick && !p.trick.done);
       if (!lock && (play || M.phase === 'goal')) {
         if (M.phase === 'goal') v = p.cele ? p.cele(p, dt) : [0, 0];
+        else if (me && b.loose && b.loose.p === p) v = seek(p, b, vmax(p) * 1.1, 0);
+        else if (rcv) { const s = M.t < b.pass.t - .12 && p.run ? p.run : { x: b.x + b.vx * .1, z: b.z + b.vz * .1 }; v = seek(p, s, Math.max(vmax(p) * 1.1, p.run ? p.run.v : 0), .05); p.sprint = false; }
+        else if (me && p.gk && b.owner === p) { // 골레이로는 볼을 가졌을 때만 직접 조작. 4초 안에 내줘야 한다
+          const V = vmax(p) * (hands(p) ? .95 : 1.05), g = steer && !p.wind ? (mag > .93 ? 1 : .3 + .62 * (mag / .93)) : 0; v = [steer ? M.input.x / mag * V * g : 0, steer ? M.input.z / mag * V * g : 0]; p.sprint = false;
+          if (v[1] * p.dir > 0 && p.z * p.dir > -.6) v[1] = 0; if (hands(p) && (Math.abs(p.z - ownZ(p)) > 6 || Math.abs(p.x) > 6)) p.feet = true; // 구역을 벗어나면 볼을 발밑에 내려놓는다
+          const h0 = p.hold; if (!p.wind) p.hold -= k; if (h0 > 1.3 && p.hold <= 1.3) emit('word', { p, text: '4초 룰! 빨리!', good: 0 }); if (p.hold <= 0 && !p.wind) throwOut(p);
+        }
         else if (direct() && p === M.ctrl && !p.gk && (steer || b.owner === p || M.input.press)) {
           const V = vmax(p) * 1.08; if (p.wind) v = [p.vx * .8, p.vz * .8]; else if (steer) { const g = mag > .93 ? 1 : .3 + .62 * (mag / .93); v = [M.input.x / mag * V * g, M.input.z / mag * V * g]; } else if (M.input.press && b.owner && b.owner.side === 'op') v = seek(p, b.owner, V * 1.05, 0); else v = [0, 0];
           if (p.burst > 0 && p.act === null && !steer && b.owner === p) v = [Math.sin(p.h) * V, Math.cos(p.h) * V];
@@ -449,21 +492,21 @@ FB.createMatch = cfg => {
         const D = p.dive; if (M.t >= D.t0) { if (!p.act) act(p, D.small ? 'catch' : 'dive', (D.tx - p.x) * -p.dir > 0, D.small ? .6 : .95); const d = D.tx - p.x; p.vx = Math.abs(d) < .05 ? 0 : Math.sign(d) * Math.min(D.v, Math.abs(d) * 14); p.vz = 0; v = null; } else v = [0, 0];
         if (v === null) { p.x += p.vx * k; continue; }
       }
-      if (v && me && steer && !p.act) { // 급방향 전환: 한 발로 버티고 꺾기. 바로 앞 수비는 역동작에 걸림
+      if (v && me && steer && !rcv && !p.act) { // 급방향 전환: 한 발로 버티고 꺾기. 바로 앞 수비는 역동작에 걸림
         const vs = hyp(p.vx, p.vz); if (vs > 3 && p.cutT <= 0 && Math.abs(angDiff(Math.atan2(v[0], v[1]), Math.atan2(p.vx, p.vz))) > 1.25) {
           p.cutT = .3; p.vx *= .22; p.vz *= .22; p.burst = Math.max(p.burst, .28); const f = near(out(other(p.side)), p, able), own = b.owner === p; emit('cutmove', { p });
           if (own && f && dist(f, p) < 1.9) { p.safe = Math.max(p.safe, .32); if (R() < .26 + (p.s[4] - f.s[3]) * .008) { act(f, 'stumble', R() < .5); f.stun = .55; gauge(5); emit('word', { p, text: '방향 전환!', good: 1 }); } }
         }
       }
       if (v) { const a = 1 - Math.exp(-k * (me ? (mag > .1 ? 13 : 16) : b.owner === p ? 8 : 10)); p.vx += (v[0] - p.vx) * a; p.vz += (v[1] - p.vz) * a; }
-      else { const f = Math.exp(-k * (p.act === 'slide' ? 2.6 : p.trick && p.trick.done ? 1.5 : 6)); p.vx *= f; p.vz *= f; }
+      else { const f = Math.exp(-k * (p.act === 'slide' ? 2.6 : p.act === 'fall' || p.after && p.stun > 1 ? 2.1 : p.trick && p.trick.done ? 1.5 : 6)); p.vx *= f; p.vz *= f; }
       p.x = clamp(p.x + p.vx * k, -W + .3, W - .3); p.z = clamp(p.z + p.vz * k, -L + .25, L - .25);
       const sp = hyp(p.vx, p.vz); p.spd = sp; p.ph += k * (b.owner === p ? 4.2 + sp * 1.2 : 3.4 + sp * 1.08) * (sp > .25 ? 1 : 0) * (p.back ? 1.3 : 1);
       { const tl = clamp(angDiff(Math.atan2(p.vx, p.vz), p.h) * (sp > 1 ? .9 : 0), -1, 1); p.lean += (tl - p.lean) * Math.min(1, k * 9); }
       if (!p.act && p.frozen <= 0) { let th = sp > .5 ? Math.atan2(p.vx, p.vz) : Math.atan2(b.x - p.x, b.z - p.z); p.back = false; if (sp > .5 && sp < 3.4 && b.owner !== p) { const tb = Math.atan2(b.x - p.x, b.z - p.z); if (Math.abs(angDiff(tb, th)) > 1.9) { th += Math.PI; p.back = true; } } if (b.owner === p && sp < .5) th = Math.atan2(-p.x, goalZ(p) - p.z); p.h += angDiff(th, p.h) * Math.min(1, k * (me ? 17 : 11)); }
       if (p.phantom > 0) for (const f of out(other(p.side))) if (dist(f, p) < 1.25 && able(f)) { knock(f, p); emit('smash', { p, f }); }
     }
-    for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { const A = M.P[i], C = M.P[j], dx = C.x - A.x, dz = C.z - A.z, d = hyp(dx, dz); if (d > .001 && d < .62) { const q = (.62 - d) / 2 / d; A.x -= dx * q; A.z -= dz * q; C.x += dx * q; C.z += dz * q; } }
+    for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { const A = M.P[i], C = M.P[j]; if ((A.act === 'slide' || C.act === 'slide') && [A.act, C.act].some(a => a === 'hop' || a === 'fall')) continue; const dx = C.x - A.x, dz = C.z - A.z, d = hyp(dx, dz); if (d > .001 && d < .62) { const q = (.62 - d) / 2 / d; A.x -= dx * q; A.z -= dz * q; C.x += dx * q; C.z += dz * q; } }
     stepBall(dt); if (M.phase === 'play' && !b.dead) contest(dt);
     if (M.phase === 'ready' && M.pt > 1.1) setPhase('play');
   };
@@ -473,12 +516,12 @@ FB.createMatch = cfg => {
     const o = b.owner;
     if (o) { // 발끝 드리블: 걸음에 맞춰 양발로 툭툭
       const k = clamp(o.spd / 5, 0, 1), tap = Math.max(0, Math.cos(o.ph * 2)), u0 = ((o.ph / Math.PI) % 1 + 1) % 1; let fw = .44 + (.34 + (o.sprint ? .34 : 0)) * k * Math.sin(Math.PI * Math.pow(u0, .6)), sd = Math.cos(o.ph) * .13 * k;
-      if (o.gk && !o.fly) { fw = .3; }
+      if (hands(o)) { fw = .3; }
       if (o.trick && !o.trick.done) { const u = o.at / o.trick.go, S = o.trick.side, id = o.trick.id; [fw, sd] = { step: [.45, .05 * S], sole: [.4 - .1 * Math.sin(u * 3), S * (.25 * u - .1)], vturn: [.55 - .75 * u, .1 * S], croq: [.4, S * (.45 * u - .22)], elas: [.45, u < .6 ? -S * .5 * u : S * (.9 * (u - .6) - .3)], mars: [.4 * Math.cos(u * 5), .35 * Math.sin(u * 5) * S] }[id]; }
       let up = 0; const ct = o.wind && FB.CONTACT && FB.CONTACT[o.act]; if (ct) { fw = ct[2]; sd = ct[0] * (o.flip ? 1 : -1); up = (ct[1] - .2) * clamp(1 - o.wind.t / .24, 0, 1); } // 차기 직전: 볼이 차는 발 앞에 놓인다
-      const h = o.h, tx = o.x + Math.sin(h) * fw + Math.cos(h) * sd, tz = o.z + Math.cos(h) * fw - Math.sin(h) * sd, a = 1 - Math.exp(-dt * 20), ty = o.gk && !o.fly ? (o.act ? 1.5 : 1.05) : .2 + up + (o.trick || ct ? 0 : .03 * tap * k);
+      const h = o.h, tx = o.x + Math.sin(h) * fw + Math.cos(h) * sd, tz = o.z + Math.cos(h) * fw - Math.sin(h) * sd, a = 1 - Math.exp(-dt * 20), ty = hands(o) ? (o.act ? 1.5 : 1.05) : .2 + up + (o.trick || ct ? 0 : .03 * tap * k);
       const px = b.x, pz = b.z; b.x += (tx - b.x) * a; b.z += (tz - b.z) * a; b.y += (ty - b.y) * a; b.vx = (b.x - px) / dt * .2; b.vz = (b.z - pz) / dt * .2; b.vy = 0; b.spin = o.spd * 3;
-      if (tap > .97 && k > .3 && !o.tapd) { o.tapd = true; emit('tap', { p: o }); } else if (tap < .5) o.tapd = false;
+      if (tap > .97 && k > .3 && !o.tapd) { o.tapd = true; emit('tap', { p: o }); } else if (tap < .5) o.tapd = false; if (o.act === 'hop') b.y = .2 + .5 * Math.sin(Math.PI * clamp(o.at / o.ad * 1.1, 0, 1));
       return;
     }
     const pz = b.z; b.vx += b.curve * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vy -= GRAV * dt;
@@ -496,6 +539,7 @@ FB.createMatch = cfg => {
     if (Math.abs(b.z) > L - .2 && !(Math.abs(b.x) < GW + .2 && b.y < GH + .2)) { b.z = Math.sign(b.z) * (L - .2); b.vz *= -.55; const sh = b.shot; if (sh) emit('miss', { p: sh.by }); wall(); }
   }
 
+  const footD = (p, q) => hyp(p.x + Math.sin(p.h) * .9 - q.x, p.z + Math.cos(p.h) * .9 - q.z); // 뻗은 발끝에서의 거리
   function contest(dt) {
     const s = b.shot, o = b.owner; if (M.choice) return;
     if (s) {
@@ -504,7 +548,7 @@ FB.createMatch = cfg => {
         const reach = gk.act === 'dive' ? 1.05 : .62;
         if (s.on && (s.sure || (s.will && Math.abs(b.x - gk.x) < reach + .5 && b.y < 2.4))) {
           const hold = s.sure || R() < .55; if (gk.side === 'us') M.st.saves++; b.shot = null;
-          if (hold) { give(gk); gk.hold = 1.2; } else { b.vz = -s.by.dir * (3 + R() * 4); b.vx = Math.sign(b.x || R() - .5) * (4 + R() * 5); b.vy = 3 + R() * 3; b.last = gk; b.lastT = M.t; }
+          if (hold) { give(gk); if (!(gk.side === 'us' && direct())) gk.hold = 1.2; } else { b.vz = -s.by.dir * (3 + R() * 4); b.vx = Math.sign(b.x || R() - .5) * (4 + R() * 5); b.vy = 3 + R() * 3; b.last = gk; b.lastT = M.t; }
           emit('save', { p: gk, by: s.by, hold, sure: s.sure }); return;
         }
         if (s.super && Math.abs(b.x - gk.x) < 1.6) { knock(gk, { x: b.x, z: b.z + s.by.dir * -1 }, 'fall', 1.4); emit('smash', { p: s.by, f: gk }); }
@@ -516,38 +560,43 @@ FB.createMatch = cfg => {
       }
       if (M.t - s.t0 > 2.2) b.shot = null; return;
     }
+    if (b.loose && M.t > b.loose.t) b.loose = null;
     if (!o) {
-      const sp = hyp(b.vx, b.vz), ps = b.pass;
-      const ls = M.P.filter(p => able(p) && b.y < (p.gk ? 2.1 : 1.35) && dist(p, b) < (p.gk ? 1 : p === M.ctrl && direct() ? .95 : .78) && !(p === b.last && M.t - b.lastT < .4)).sort((x, y) => dist(x, b) - dist(y, b));
+      const sp = hyp(b.vx, b.vz), ps = b.pass, lo = b.loose;
+      if (!lo && b.y < .8 && !(ps && ps.safe)) for (const p of M.P) if (p.act === 'slide' && p.tk && !p.tk.hit && p.tk.ok === undefined && p.at > .12 && p.at < .5 && p !== b.last && footD(p, b) < .6) { p.tk.hit = true; hook(p, null, '태클로 끊었다!'); return; }
+      const ls = M.P.filter(p => able(p) && !(lo && p !== lo.p) && b.y < (p.gk ? 2.1 : 1.35) && dist(p, b) < (p.gk ? 1 : ps && ps.aim && p === ps.to ? 1.1 : p === M.ctrl && direct() ? .95 : .78) && !(p === b.last && M.t - b.lastT < .4)).sort((x, y) => dist(x, b) - dist(y, b));
       for (const p of ls) {
-        if (ps) { if (ps.cut) { if (p !== ps.cut && p.side !== ps.from.side) continue; if (p === ps.to && M.t < ps.t - .05) continue; } if (p.side !== ps.from.side) { if (ps.safe) continue; if (p !== ps.cut) { const kk = 'r' + p.id; if (ps[kk]) continue; ps[kk] = 1; if (R() > (sp > 11 ? .42 : .7) * (.7 + diff * .4) * (PL[p.side].mark === 'zone' ? 1.12 : 1) * (1 + edge(p.side) * .12)) continue; } } }
+        if (ps && ps.aim && p !== ps.to && p.side === ps.from.side && M.t < ps.t + .35) continue; // 겨눈 선수에게 가는 패스는 다른 동료가 건드리지 않는다
+        if (ps) { if (ps.cut) { if (p !== ps.cut && p.side !== ps.from.side) continue; if (p === ps.to && M.t < ps.t - .05) continue; } if (p.side !== ps.from.side) { if (ps.safe) continue; if (p !== ps.cut) { const kk = 'r' + p.id; if (ps[kk]) continue; ps[kk] = 1; if (R() > (sp > 11 ? .42 : .7) * (.7 + diff * .4) * (PL[p.side].mark === 'zone' ? 1.12 : 1) * (1 + adv(p.side) * .2)) continue; } } }
         give(p); break;
       }
       if (ps && M.t > ps.t + 1.4) b.pass = null; return;
     }
     // 슬라이딩 태클
     for (const p of M.P) if (p.act === 'slide' && p.tk && !p.tk.hit && p.at < .5) {
-      if (o.side !== p.side && !o.gk && dist(o, p) < (p.tk.ok !== undefined ? 1.6 : 1.05)) {
+      const set = p.tk.ok !== undefined; if (o.side === p.side || hands(o)) continue;
+      if (set && p.at < .3) { const q = aimFoot(o, .05), v = hyp(p.vx, p.vz); p.h += clamp(angDiff(Math.atan2(q.x - p.x, q.z - p.z), p.h), -7 * dt, 7 * dt); p.vx = Math.sin(p.h) * v; p.vz = Math.cos(p.h) * v; }
+      if (p.at > .13 && (footD(p, b) < (set ? .5 : .55) || dist(o, p) < .8 || (set && p.at > .32 && dist(o, p) < 2.2))) {
         p.tk.hit = true;
-        if (o.safe > 0 && p.tk.ok === undefined) { p.stun = 1; if (o.side === 'us') gauge(15); emit('dodge', { p: o, f: p }); continue; }
+        if (o.safe > 0 && p.tk.ok === undefined) { slid(p, o); if (o.side === 'us') gauge(15); emit('dodge', { p: o, f: p }); continue; }
         const win = p.tk.ok ?? R() < .72 + (p.s[3] - o.s[4]) * .008;
-        if (win) { steal(p, o, '태클 성공!'); return; }
-        o.burst = 1; o.safe = .8; p.stun = .9; emit('word', { p: o, text: '제쳤다!', good: o.side === 'us' ? 1 : 0 });
+        if (win) { hook(p, o, '태클 성공!'); return; }
+        slid(p, o); o.burst = 1; o.safe = .8; emit('word', { p: o, text: '제쳤다!', good: o.side === 'us' ? 1 : 0 });
       }
     }
     // 몸싸움
-    if (o.gk && !o.fly || o.safe > 0 || o.trick) return;
+    if (hands(o) || o.safe > 0 || o.trick) return;
     for (const f of out(other(o.side))) {
       if (!able(f) || f.act || dist(f, o) > .92) continue;
       const me = f === M.ctrl && direct(), noAuto = cfg.mode === 'choice' && !cfg.auto; let r = clamp(.6 + (f.s[3] - o.s[4]) * .014, .1, 1.6) * (f.side === 'op' ? .62 + diff * .45 : me ? (M.input.press ? 1.5 : 1.0) : .6);
-      r *= (1 + edge(f.side) * .17) * (PL[f.side].mark === 'man' ? 1.05 : PL[f.side].mark === 'zone' ? .95 : 1) * (PL[f.side].line === 'high' ? .6 : PL[f.side].line === 'low' ? 1.22 : 1) * (PL[o.side].atk === 'poss' ? .8 : 1);
+      r *= Math.max(.4, 1 + adv(f.side) * .22) * (PL[f.side].mark === 'man' ? 1.05 : PL[f.side].mark === 'zone' ? .95 : 1) * (PL[f.side].line === 'high' ? .6 : PL[f.side].line === 'low' ? 1.22 : 1) * (PL[o.side].atk === 'poss' ? .8 : 1);
       if (noAuto) r *= f.side === 'us' ? .25 : .45;
       if (R() < r * dt) { steal(f, o); return; }
       if (f.side === 'op' && !noAuto && R() < (.25 + diff * .35) * dt) { tackle(f); return; }
     }
   }
   function autoSwitch() {
-    const o = b.owner; if (o && o.side === 'us') { M.ctrl = o; return; }
+    const o = b.owner; if (b.loose && !o) { if (b.loose.p.side === 'us') { M.ctrl = b.loose.p; return; } } if (o && o.side === 'us') { if (!(M.off && M.off.o === o && direct() && M.off.p === M.ctrl && !o.gk && M.t < M.off.t)) { M.ctrl = o; M.off = null; } return; } M.off = null;
     if (M.t - M.swT < 1.6 || (b.pass && b.pass.from.side === 'us')) return;
     const q = o ? { x: o.x * .9, z: o.z + (L - o.z) * .12 } : b, n = near(out('us'), q, able); if (n && (!M.ctrl || M.ctrl.gk || !able(M.ctrl) || dist(M.ctrl, q) > dist(n, q) + (direct() ? 2.2 : .8))) M.ctrl = n;
   }
