@@ -1,7 +1,7 @@
 {
-  "name": "FC 블리츠",
-  "short_name": "FC 블리츠",
-  "description": "세로로 즐기는 3D 애니메이션 풋살 게임",
+  "name": "우리동네 파이브",
+  "short_name": "우리동네 파이브",
+  "description": "동네 친구 다섯 명의 풋살팀이 세계 챔피언이 되기까지. 세로로 즐기는 3D 애니메이션 풋살 게임",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

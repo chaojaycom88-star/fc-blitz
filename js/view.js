@@ -25,6 +25,8 @@ function setRibbon(m, pts) {
 }
 const ringTex = () => { const c = cv(128, 128), x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 9; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.stroke(); x.globalAlpha = .35; x.lineWidth = 16; x.beginPath(); x.arc(64, 64, 42, 0, 7); x.stroke(); return new T.CanvasTexture(c); };
 
+// 우리 선수의 겉모습. 골레이로는 같은 디자인을 어둡게 입는다
+FB.usLook = (slot, id) => { const K = FB.KITS[id || FB.save.kit], gk = slot === 'JAY'; return { ...FB.LOOK[slot], body: slot, ...FB.kitLook(K), label: FB.nameOf(slot), ...(gk ? { base: K.kit, kit: FB.mixHex(K.kit, '#000000', .45), dim: .45 } : {}) }; };
 FB.createView = canvas => {
   const r = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); r.outputColorSpace = T.SRGBColorSpace; r.autoClear = true;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(54, .46, .1, 260), ps = FB.makeParticles(), rt = ringTex(); scene.add(ps.pts);
@@ -47,7 +49,7 @@ FB.createView = canvas => {
   V.addPlayer = o => { const p = FB.makePlayer(o); p.sh = new T.Mesh(p.mesh.geometry, shadowMat(p)); p.sh.frustumCulled = false; p.sh.renderOrder = 1; p.root.add(p.sh); scene.add(p.root); V.players.push(p); return p; };
   V.dropPlayer = p => { scene.remove(p.root); p.sh.material.dispose(); p.dispose(); const i = V.players.indexOf(p); if (i >= 0) V.players.splice(i, 1); };
   V.tickGhosts = dt => ghosts.forEach(m => { if (m.life > 0) { m.life -= dt; m.material.uniforms.a.value = Math.max(0, m.life / m.L) * m.a0; m.visible = m.life > 0; } });
-  V.look = (side, slot, kits) => { const K = kits[side], base = FB.LOOK[slot]; if (side === 'us') return { body: slot, ...base, kit: slot === 'JAY' ? FB.mixHex(K.kit, '#000000', .45) : K.kit, trim: K.trim, label: FB.nameOf(slot) }; const h = K.hairs[FB.SLOTS.indexOf(slot)], body = slot === 'JAY' ? 'JAY' : K.bodies[FB.SLOTS.indexOf(slot)]; return { body, num: K.nums[FB.SLOTS.indexOf(slot)], dye: h, eye: '#6a4a3a', kit: slot === 'JAY' ? FB.mixHex(K.kit, K.kit > '#888888' ? '#000000' : '#ffffff', .4) : K.kit, trim: K.trim, label: K.names[slot] || '', shoe: '#30323c' }; };
+  V.look = (side, slot, kits) => { const K = kits[side], base = FB.LOOK[slot]; if (side === 'us') return FB.usLook(slot); const h = K.hairs[FB.SLOTS.indexOf(slot)], body = slot === 'JAY' ? 'JAY' : K.bodies[FB.SLOTS.indexOf(slot)]; return { body, num: K.nums[FB.SLOTS.indexOf(slot)], dye: h, eye: '#6a4a3a', ...(slot === 'JAY' ? {} : FB.kitLook(K)), kit: slot === 'JAY' ? FB.mixHex(K.kit, K.kit > '#888888' ? '#000000' : '#ffffff', .4) : K.kit, trim: K.trim, label: K.names[slot] || '', shoe: '#30323c' }; };
   V.load = (venue, M, kits) => {
     V.clear(); V.stadium = FB.buildStadium(venue, [kits.us.name, kits.op.name]); scene.add(V.stadium); V.stadium.apply(scene); V.M = M; V.mode = 'intro'; V.t0 = 0;
     M.P.forEach(p => { p.v = V.addPlayer({ ...V.look(p.side, p.slot, kits), scale: (p.gk ? 1.16 : p.slot === 'JW' ? 1.12 : 1.08) }); }); ball = FB.makeBall(FB.BALLS[FB.save.ball]); ball.scale.setScalar(.92); scene.add(ball); bshadow.visible = true; trail.material.uniforms.c.value.set(FB.BALLS[FB.save.ball].trail); V.ballTrail = FB.BALLS[FB.save.ball].trail;
@@ -59,7 +61,7 @@ FB.createView = canvas => {
     const M = V.M, b = M.ball, own = b.owner === p, pl = p.v; let a, k = 1 - Math.exp(-dt * 18);
     if (p.act) { a = FB.pose.sample(p.act, clamp(p.at / p.ad, 0, 1), p.flip); k = 1 - Math.exp(-dt * 34); }
     else if (M.phase === 'goal' && p.cel) { a = p.cel === 'plane' ? FB.pose.plane(p.ph) : p.cel === 'dance' ? FB.pose.dance(M.t) : p.cel === 'sad' ? FB.pose.sample('sad', (M.pt % 3) / 3) : FB.pose.sample(p.cel, clamp((p.celT += dt) / FB.ANIMS[p.cel].dur, 0, 1)); }
-    else if (own && !p.gk) { const f = M.near(M.outfield(p.side === 'us' ? 'op' : 'us'), p), low = f ? clamp((4 - Math.hypot(f.x - p.x, f.z - p.z)) / 2.4, 0, 1) : 0; p.low = lerp(p.low || 0, low, Math.min(1, dt * 6)); a = FB.pose.dribble(p.ph, clamp(p.spd / 6, 0, 1), M.t, p.seed, p.lean, p.low); }
+    else if (own && (!p.gk || p.fly)) { const f = M.near(M.outfield(p.side === 'us' ? 'op' : 'us'), p), low = f ? clamp((4 - Math.hypot(f.x - p.x, f.z - p.z)) / 2.4, 0, 1) : 0; p.low = lerp(p.low || 0, low, Math.min(1, dt * 6)); a = FB.pose.dribble(p.ph, clamp(p.spd / 6, 0, 1), M.t, p.seed, p.lean, p.low); }
     else if (own && p.gk) { a = FB.pose.sample('catch', 1); }
     else { const o = b.owner, near = o && o.side !== p.side && Math.hypot(o.x - p.x, o.z - p.z) < 5; a = near && p.spd < 4.2 || p.gk && Math.abs(b.z) > 6 && b.z * p.dir < 0 && p.spd < 3 ? FB.pose.guard(p.ph, clamp(p.spd / 6, 0, 1), M.t, p.seed) : FB.pose.move(p.ph, clamp(p.spd / 6.2, 0, 1.1), M.t, p.seed, p.back); if (p.lean) a[2] -= p.lean * .22; }
     if (p.cutT > .05) { a[40] -= .1; a[2] += p.lean * .3; }
@@ -91,7 +93,8 @@ FB.createView = canvas => {
 
   // ---- 한 프레임 ----
   function ballView(b, dt) {
-    ball.visible = true; ball.position.set(b.x, b.y - .02, b.z); const sp = Math.hypot(b.vx, b.vz); v1.set(b.vz, 0, -b.vx); if (sp > .05) { v1.normalize(); ball.ball.rotateOnWorldAxis(v1, (b.spin || sp * 3) * dt * 1.5); } bshadow.position.set(b.x - FB.light.L.x * b.y * .6, .02, b.z - FB.light.L.z * b.y * .6); bshadow.scale.setScalar(.6 + b.y * .1); bshadow.material.opacity = clamp(.55 - b.y * .1, .12, .55);
+    ball.visible = true; ball.position.set(b.x, b.y - .02, b.z); const kp = b.owner; if (kp && kp.gk && !kp.fly && kp.v && !kp.wind) { V.hd = Math.min(1, (V.hd || 0) + dt * 9); kp.v.root.updateMatrixWorld(); kp.v.hands(v1); v2.copy(ball.position); ball.hold(v1); if (V.hd < 1) ball.position.lerpVectors(v2, ball.position.clone(), V.hd); } else V.hd = 0; // 골레이로가 잡은 볼은 두 손 사이에
+    const sp = Math.hypot(b.vx, b.vz); v1.set(b.vz, 0, -b.vx); if (sp > .05) { v1.normalize(); ball.ball.rotateOnWorldAxis(v1, (b.spin || sp * 3) * dt * 1.5); } bshadow.position.set(b.x - FB.light.L.x * b.y * .6, .02, b.z - FB.light.L.z * b.y * .6); bshadow.scale.setScalar(.6 + b.y * .1); bshadow.material.opacity = clamp(.55 - b.y * .1, .12, .55);
     const s3 = Math.hypot(b.vx, b.vy || 0, b.vz), on = !b.owner && s3 > 7; th.unshift([b.x, b.y, b.z, on ? clamp((s3 - 6) / 14, .15, 1) : 0]); if (th.length > TN) th.pop(); v2.copy(cam.position);
     for (let i = 0; i < TN; i++) { const h = th[i] || th[th.length - 1], n = th[Math.min(i + 1, th.length - 1)]; v1.set(h[0] - n[0], h[1] - n[1], h[2] - n[2]); v3.set(v2.x - h[0], v2.y - h[1], v2.z - h[2]); v1.cross(v3).normalize().multiplyScalar(.17 * (1 - i / TN)); tp.set([h[0] + v1.x, h[1] + v1.y, h[2] + v1.z, h[0] - v1.x, h[1] - v1.y, h[2] - v1.z], i * 6); ta[i * 2] = ta[i * 2 + 1] = h[3] * (1 - i / TN) * .8; } tg.attributes.position.needsUpdate = tg.attributes.a.needsUpdate = true;
   }
@@ -132,7 +135,7 @@ FB.createView = canvas => {
     cam.clearViewOffset(); cam.position.copy(cp); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(ct); cam.updateMatrixWorld(); off = 0;
   }
   V.frame = (dt, sim) => { // dt = 실제 시간, sim = 경기 시간(슬로 모션 반영)
-    V.t += dt; V.real = dt; const M = V.M; if (V.stadium) V.stadium.tick(V.t, dt);
+    V.t += dt; V.real = dt; FB.light.t.value = V.t; const M = V.M; if (V.stadium) V.stadium.tick(V.t, dt);
     if (V.custom) { V.custom(dt); ps.tick(dt); return; }
     if (!M) return;
     if (V.replay) { [ctrlRing, passRing, foeRing, arrow, reticle].forEach(m => { m.visible = false; }); replay(dt); ps.tick(dt); r.render(scene, cam); return; }

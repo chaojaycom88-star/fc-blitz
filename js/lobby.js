@@ -3,15 +3,14 @@
 const FB = window.FB, T = THREE, { lerp, clamp, smooth, canvas: cv } = FB, R = Math.random;
 FB.createLobby = V => {
   const Lb = { on: false, kind: '', slot: null, spin: 0, drag: 0, jobs: [] }; let heroes = [], t = 0, act = null, at = 0, cam = [0, 1, 5, 0, 1, 0, 40], want = cam.slice(), venue = '';
-  const kitOf = o => { const k = FB.KITS[(o && o.kit) || FB.save.kit]; return { kit: k.kit, trim: k.trim }; };
-  const mk = (slot, o) => { const p = V.addPlayer({ ...FB.LOOK[slot], body: slot, label: FB.nameOf(slot), ...kitOf(o), kit: slot === 'JAY' ? FB.mixHex(kitOf(o).kit, '#000000', .45) : kitOf(o).kit, own: true, hi: true, scale: 1.08 }); p.slot = slot; p.face({ 23: 0 }); return p; };
+  const mk = (slot, o) => { const p = V.addPlayer({ ...FB.usLook(slot, o && o.kit), own: true, hi: true, scale: 1.08 }); p.slot = slot; p.face({ 23: 0 }); return p; };
   const drop = p => V.dropPlayer(p);
   let ball = null;
   Lb.show = (kind, o = {}) => { // kind: title | lobby | squad | shop
-    const ven = o.venue || FB.TOURS[FB.MATCHES[Math.min(FB.save.next, 9)].tour].venue;
-    if (!Lb.on || venue !== ven || kind === 'title' || Lb.kind === 'title') { V.clear(); heroes = []; if (ball) V.scene.remove(ball); venue = ven; V.stadium = FB.buildStadium(ven, [FB.save.team, 'FUTSAL WORLD']); V.scene.add(V.stadium); V.stadium.apply(V.scene); ball = FB.makeBall(FB.BALLS[FB.save.ball]); ball.scale.setScalar(.85); V.scene.add(ball); Lb.on = true; Lb.slot = null; }
+    const ven = o.venue || FB.TOURS[FB.MATCHES[Math.min(FB.save.next, FB.LAST)].tour].venue;
+    if (!Lb.on || venue !== ven || kind === 'title' || Lb.kind === 'title') { V.clear(); heroes = []; if (ball) V.scene.remove(ball); venue = ven; V.stadium = FB.buildStadium(ven, [FB.save.team, '우리동네 파이브']); V.scene.add(V.stadium); V.stadium.apply(V.scene); ball = FB.makeBall(FB.BALLS[FB.save.ball]); ball.scale.setScalar(.85); V.scene.add(ball); Lb.on = true; Lb.slot = null; }
     Lb.kind = kind; Lb.opt = o; t = 0; V.custom = frame;
-    if (kind === 'title') { heroes = ['BY', 'HY', 'KIRA', 'JW', 'JAY'].map(s => mk(s, o)); const X = [[0, 0], [-.92, -.55], [.92, -.5], [-1.75, -1.35], [1.75, -1.3]]; heroes.forEach((p, i) => { p.px = X[i][0]; p.pz = X[i][1]; p.ph0 = R() * 6; }); ball.position.set(.34, .2, .5); cam = [1.4, .5, 4.4, 0, 1.2, 0, 50]; want = [0, .62, 4.5, 0, 1.52, 0, 54]; }
+    if (kind === 'title') { heroes = ['BY', 'HY', 'KIRA', 'JW', 'JAY'].map(s => mk(s, o)); const X = [[0, 0], [-.74, -.75], [.76, -.7], [-1.2, -2.1], [1.22, -2.0]]; heroes.forEach((p, i) => { p.px = X[i][0]; p.pz = X[i][1]; p.ph0 = R() * 6; }); ball.position.set(.34, .2, .5); cam = [1.4, .5, 4.4, 0, 1.2, 0, 50]; want = [0, .62, 4.5, 0, 1.52, 0, 54]; }
     else if (kind === 'vn') { heroes.forEach(drop); heroes = []; Lb.key = ''; ball.position.y = -9; want = [-5, 1.6, 8, 2, 2.2, -8, 50]; }
     else { Lb.hero(o.slot || Lb.slot || FB.save.captain, o); want = kind === 'lobby' ? [0, 1.0, 4.7, 0, .72, 0, 42] : kind === 'squad' ? [0, 1.05, 5, 0, .86, 0, 42] : [0, 1.05, 5.7, 0, .16, 0, 42]; if (!cam[6]) cam = want.slice(); }
   };
@@ -43,8 +42,8 @@ FB.createLobby = V => {
   // ---- 카드 속 동작 미리보기: 8장짜리 띠 그림으로 구워 CSS로 돌린다 ----
   const strips = new Map(), sc = new T.Scene(), pc = new T.PerspectiveCamera(30, 1, .1, 30); let baker = null, bkey = '', bb = null;
   Lb.strip = (look, anim, color, flip) => {
-    const key = [look.body, look.kit, look.dye, anim, color, flip ? 1 : 0].join(); if (strips.has(key)) return strips.get(key); const n = 8, S = 132;
-    const lk = look.body + look.kit + look.dye; if (bkey !== lk) { if (baker) { sc.remove(baker.root); baker.dispose(); } baker = FB.makePlayer({ ...look, scale: 1 }); sc.add(baker.root); bkey = lk; } if (!bb) { bb = FB.makeBall(FB.BALLS[FB.save.ball]); sc.add(bb); }
+    const key = [look.body, look.kit, look.pat, look.dye, anim, color, flip ? 1 : 0].join(); if (strips.has(key)) return strips.get(key); const n = 8, S = 132;
+    const lk = look.body + look.kit + look.pat + look.dye; if (bkey !== lk) { if (baker) { sc.remove(baker.root); baker.dispose(); } baker = FB.makePlayer({ ...look, scale: 1 }); sc.add(baker.root); bkey = lk; } if (!bb) { bb = FB.makeBall(FB.BALLS[FB.save.ball]); sc.add(bb); }
     const c = cv(S * n, S), x = c.getContext('2d'), q = V.r.getPixelRatio(), s = Math.min(V.w, V.h, 160), out = FB.light.out.value, gl = V.r.domElement; sc.background = new T.Color(color); FB.light.out.value = q * .8; V.r.setViewport(0, 0, s, s); V.r.setScissor(0, 0, s, s); V.r.setScissorTest(true);
     const A = FB.ANIMS[anim], foot = { slide: 1, poke: 1, guard: 1, wall: 0 };
     for (let i = 0; i < n; i++) {

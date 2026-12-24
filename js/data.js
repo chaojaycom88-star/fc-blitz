@@ -1,4 +1,4 @@
-// FC 블리츠 — 선수·개인기·상점·미션·대회 데이터와 저장
+// 우리동네 파이브 — 선수·개인기·상점·미션·대회 데이터와 저장
 (() => {
 const FB = window.FB = window.FB || {};
 
@@ -8,31 +8,31 @@ FB.SLOTS = ['JAY', 'JW', 'KIRA', 'HY', 'BY'];
 FB.STAT = ['슛', '스피드', '패스', '수비', '기술'];
 FB.SQUAD = {
   BY: {
-    name: 'B.Y', num: 9, pos: '피보', role: '스트라이커', color: '#ff5a1f', dark: '#7a1406', aura: '#ff7a2a', hair: '#b3323a', hairL: '#dd6468', style: 'spiky', skin: '#f3cfb2',
+    name: '차영민', num: 9, pos: '피보', role: '스트라이커', color: '#ff5a1f', dark: '#7a1406', aura: '#ff7a2a', hair: '#b3323a', hairL: '#dd6468', style: 'spiky', skin: '#f3cfb2',
     base: [78, 70, 62, 52, 68], ult: 'meteor', skill: '메테오 임팩트 슛', skillTip: '불타는 강슛. 골키퍼까지 밀어내며 골문에 꽂힌다.',
     bio: '178cm · 왼발잡이 · 슬림한 잔근육의 골잡이', goal: '내 왼발이 답이다!', def: '앞에서부터 막는다!',
     lines: ['마무리는 내 왼발에 맡겨!', '오늘도 골망 한번 찢어 볼까?', '패스만 줘. 나머지는 내가 할게.']
   },
   HY: {
-    name: 'H.Y', num: 11, pos: '아라', role: '스피드 윙어', color: '#f5b800', dark: '#6b4300', aura: '#ffe14a', hair: '#23262f', hairL: '#4b515f', style: 'messy', goggles: true, skin: '#f1ccab',
+    name: '조찬영', num: 11, pos: '아라', role: '스피드 윙어', color: '#f5b800', dark: '#6b4300', aura: '#ffe14a', hair: '#23262f', hairL: '#4b515f', style: 'messy', goggles: true, skin: '#f1ccab',
     base: [66, 82, 64, 56, 74], ult: 'phantom', skill: '라이트닝 팬텀 돌파', skillTip: '몇 초 동안 번개처럼 질주. 부딪힌 수비수는 나가떨어진다.',
     bio: '182cm · 오른발잡이 · 날렵한 체형', goal: '번개보다 빠르게!', def: '내 스피드에선 못 도망쳐!',
     lines: ['누구도 나를 못 따라와!', '몸은 다 풀렸어. 언제 시작해?', '측면은 내 전용 도로야.']
   },
   KIRA: {
-    name: 'KIRA', num: 10, pos: '아라', role: '빌드업 윙어', color: '#22a7f0', dark: '#0a2f6b', aura: '#59d0ff', hair: '#c3c8d2', hairL: '#f6f8fc', style: 'fluffy', skin: '#f3dcc6',
+    name: '이기범', num: 10, pos: '아라', role: '빌드업 윙어', color: '#22a7f0', dark: '#0a2f6b', aura: '#59d0ff', hair: '#c3c8d2', hairL: '#f6f8fc', style: 'fluffy', skin: '#f3dcc6',
     base: [66, 72, 80, 56, 76], ult: 'chrono', skill: '크로노 빌드업', skillTip: '시간의 흐름을 늦춰 상대 전원이 느려진다.',
     bio: '177cm · 균형 잡힌 민첩 체형 · 패스 마스터', goal: '전부 계산대로야.', def: '그 패스, 읽었어.',
     lines: ['세 수 앞까지 다 보여.', '리듬만 맞추면 이길 수 있어.', '빈 공간은 내가 만들게.']
   },
   JW: {
-    name: 'J.W', num: 8, pos: '픽소', role: '수비·빌드업', color: '#12b76a', dark: '#064a35', aura: '#4dffb0', hair: '#20232c', hairL: '#474e5e', style: 'short', skin: '#f6d9bc',
+    name: '박재원', num: 8, pos: '픽소', role: '수비·빌드업', color: '#12b76a', dark: '#064a35', aura: '#4dffb0', hair: '#20232c', hairL: '#474e5e', style: 'short', skin: '#f6d9bc',
     base: [60, 64, 76, 80, 60], ult: 'arctic', skill: '아크틱 월', skillTip: '주변 상대를 얼려 버리고 볼을 되찾아 온다.',
     bio: '182cm · 단단한 체형 · 롱패스와 경기 조율', goal: '롱패스만 있는 줄 알았지?', def: '여긴 내 구역이야!',
     lines: ['뒤는 걱정 말고 올라가.', '긴장 풀어. 내가 있잖아.', '한 골 먹으면 두 골 넣자.']
   },
   JAY: {
-    name: 'JAY', num: 1, pos: '골레이로', role: '골키퍼', color: '#9b5cff', dark: '#32106e', aura: '#b98aff', hair: '#1b2f5e', hairL: '#2f4d8c', style: 'helmet', glove: true, skin: '#eecb9f',
+    name: '노용진', num: 1, pos: '골레이로', role: '골키퍼', color: '#9b5cff', dark: '#32106e', aura: '#b98aff', hair: '#1b2f5e', hairL: '#2f4d8c', style: 'helmet', glove: true, skin: '#eecb9f',
     base: [50, 58, 70, 82, 56], ult: 'eagle', skill: '이글 아이 세이브', skillTip: '상대 슛 순간 세이브 버튼을 누르면 무조건 막아 낸다.',
     bio: '189cm · 긴 팔다리 · 반사신경과 롱스로', goal: '골레이로도 골 넣는다고!', def: '이글 아이는 못 속여!',
     lines: ['골문은 내가 지킨다.', '한 골도 허락하지 않아.', '뒤에서 다 보고 있다. 가자!']
@@ -55,18 +55,45 @@ FB.TACTICS = {
     atk: { JW: [.34, .5], KIRA: [.58, .14], HY: [.6, .86], BY: [.8, .5] }, def: { JW: [.14, .5], KIRA: [.28, .28], HY: [.28, .72], BY: [.44, .5] } },
   box: { name: '박스', code: '2-2', tip: '뒤를 두 명이 지켜 역습에 강합니다.',
     atk: { JW: [.36, .3], KIRA: [.42, .72], HY: [.7, .8], BY: [.78, .28] }, def: { JW: [.14, .36], KIRA: [.15, .64], HY: [.34, .68], BY: [.36, .32] } },
+  rot: { name: '4-0 로테이션', code: '4-0', tip: '피보 없이 네 명이 자리를 바꿉니다. 패스 길이 많아져요.',
+    atk: { JW: [.36, .4], KIRA: [.5, .12], HY: [.52, .88], BY: [.6, .56] }, def: { JW: [.14, .42], KIRA: [.22, .22], HY: [.24, .78], BY: [.34, .56] } },
   power: { name: '파워 어택', code: '1-3', tip: '세 명이 전방으로. 골도 실점도 많아집니다.',
     atk: { JW: [.44, .5], KIRA: [.74, .16], HY: [.76, .84], BY: [.84, .46] }, def: { JW: [.16, .5], KIRA: [.38, .26], HY: [.38, .74], BY: [.5, .5] } }
 };
 
+// ---- 경기 운영 (감독의 작전) ----
+//   line = 수비 라인, mark = 수비 방식, atk = 공격 방식, power = 막판 파워플레이(골레이로 전진)
+FB.PLANOPT = {
+  line: { name: '수비 라인', v: { high: ['하이 프레스', '상대 진영부터 둘이 달라붙는다. 뒷공간이 비고 후반에 지친다.'], mid: ['미들 블록', '중앙선 부근에서 자리를 잡고 끊을 때를 고른다.'], low: ['로우 블록', '골문 앞 10m에 좁게 내려선다. 중거리 슛은 내준다.'] } },
+  mark: { name: '수비 방식', v: { man: ['대인', '맡은 선수를 끝까지 따라간다. 1대1에 자신 있을 때.'], mix: ['혼합', '볼 쪽은 대인, 반대쪽은 지역으로 지킨다.'], zone: ['지역', '자리를 지키며 패스 길을 막는다. 덜 지친다.'] } },
+  atk: { name: '공격 방식', v: { free: ['자유롭게', '선수들의 판단에 맡긴다.'], poss: ['점유', '짧은 패스로 돌리며 확실한 찬스를 기다린다.'], fast: ['빠른 역습', '볼을 뺏으면 3초 안에 앞으로 내달린다.'], pivo: ['피보 플레이', '피보에게 붙이고 돌아서거나 내준다.'] } },
+  power: { name: '막판 파워플레이', v: { off: ['쓰지 않음', '골레이로는 골문을 지킨다.'], on: ['지고 있으면', '후반 막판 골레이로까지 올라가 5대4로 몰아친다. 골문이 빈다.'] } }
+};
+FB.PLANS = {
+  balance: { name: '균형', icon: 'swap', tip: '상대를 보며 유연하게 대응하는 기본 운영', line: 'mid', mark: 'mix', atk: 'free' },
+  press: { name: '전방 압박', icon: 'press', tip: '라인을 올려 상대 진영에서 볼을 뺏는다', line: 'high', mark: 'man', atk: 'fast' },
+  low: { name: '로우 블록', icon: 'eye', tip: '골문 앞을 잠그고 한 번의 역습을 노린다', line: 'low', mark: 'zone', atk: 'fast' },
+  poss: { name: '점유율', icon: 'pass', tip: '볼을 오래 가지고 상대를 끌어낸다', line: 'mid', mark: 'zone', atk: 'poss' },
+  fast: { name: '빠른 역습', icon: 'bolt', tip: '중원에서 끊어 바로 뒷공간으로', line: 'mid', mark: 'mix', atk: 'fast' },
+  pivo: { name: '피보 플레이', icon: 'shoot', tip: '피보를 기둥 삼아 골문 앞에서 승부', line: 'mid', mark: 'man', atk: 'pivo' }
+};
+FB.planOf = p => { const q = { line: 'mid', mark: 'mix', atk: 'free', power: 'off', ...(typeof p === 'string' ? FB.PLANS[p] : p) }; return { line: q.line, mark: q.mark, atk: q.atk, power: q.power }; };
+FB.planKey = p => Object.keys(FB.PLANS).find(k => ['line', 'mark', 'atk'].every(q => FB.PLANS[k][q] === p[q])) || '';
+// 상성: 하이 프레스는 점유를 흔들지만 역습에 약하고, 미들 블록은 피보를 막지만 점유에, 로우 블록은 역습을 막지만 피보에 약하다
+FB.edge = (line, atk) => ({ high: { poss: 1, fast: -1 }, mid: { pivo: 1, poss: -1 }, low: { fast: 1, pivo: -1 } }[line][atk] || 0);
+
 // ---- 상점: 유니폼·볼·세리머니 ----
-FB.KITS = {
-  navy: { name: '오리지널 네이비', kit: '#1e2850', trim: '#d9a648', cost: 0 },
-  white: { name: '화이트 나이트', kit: '#eef2f8', trim: '#2b5cff', cost: 800 },
-  crimson: { name: '크림슨 러시', kit: '#c4142c', trim: '#ffffff', cost: 1200 },
-  volt: { name: '볼트 옐로', kit: '#d9f020', trim: '#14161c', cost: 1800 },
-  royal: { name: '로열 퍼플', kit: '#5a23c8', trim: '#ffd54a', cost: 2500 },
-  black: { name: '블랙 골드', kit: '#14141a', trim: '#ffcf3a', cost: 4000 }
+FB.KITS = { // pat = 무늬(kits.js), foil = 빛 반사 정도, ink = 등번호 색
+  navy: { name: '오리지널 네이비', kit: '#1e2850', trim: '#d9a648', cost: 0, tip: '첫 유니폼. 금색 옆선이 들어간 기본 디자인' },
+  retro: { name: '골목 레트로', kit: '#f4ead0', trim: '#c8452d', alt: '#1f6b4a', pat: 'hoop', pants: '#1f6b4a', sock: '#1f6b4a', ink: '#123f2c', cost: 500, tip: '30년 전 골목 팀을 되살린 초록 가로줄' },
+  white: { name: '화이트 나이트', kit: '#f3f6fb', trim: '#e8b43a', alt: '#1f4fd8', pat: 'sash', pants: '#14245c', sock: '#f3f6fb', ink: '#14245c', cost: 900, tip: '어깨에서 허리로 흐르는 푸른 기사단 띠' },
+  crimson: { name: '크림슨 러시', kit: '#d0162f', trim: '#ffd9a0', alt: '#7c0a1c', pat: 'stripe', pants: '#ffffff', sock: '#7c0a1c', ink: '#ffffff', cost: 1500, tip: '붉은 세로줄과 흰 바지의 명문 클럽 스타일' },
+  volt: { name: '볼트 옐로', kit: '#d9f020', trim: '#14161c', alt: '#5fd400', pat: 'volt', pants: '#11140a', sock: '#d9f020', ink: '#11140a', cost: 2300, tip: '네온빛 그라데이션을 가르는 검은 번개' },
+  sakura: { name: '벚꽃 바람', kit: '#ffd3e4', trim: '#d63a78', alt: '#ffffff', pat: 'petal', pants: '#ffffff', sock: '#f0568f', ink: '#b3205c', foil: .25, cost: 3200, tip: '가지마다 핀 벚꽃과 흩날리는 꽃잎' },
+  royal: { name: '로열 벨벳', kit: '#4a16b0', trim: '#ffd54a', alt: '#1f0760', pat: 'royal', pants: '#1f0760', sock: '#4a16b0', foil: .5, cost: 4500, tip: '보라 벨벳에 금실로 누빈 마름모. 은은하게 빛난다' },
+  dragon: { name: '청룡', kit: '#00627e', trim: '#ffd866', alt: '#022436', pat: 'dragon', pants: '#04263f', sock: '#00627e', foil: .7, cost: 6500, tip: '비늘과 파도 위로 몸을 휘감은 황금 용' },
+  black: { name: '블랙 골드 윙', kit: '#14141a', trim: '#ffcf3a', alt: '#000000', pat: 'gold', pants: '#0c0c11', sock: '#14141a', foil: 1, cost: 9000, tip: '검은 대리석에 새긴 금맥과 황금 날개' },
+  galaxy: { name: '은하수', kit: '#2a1277', trim: '#9fe8ff', alt: '#ff4f9a', pat: 'galaxy', pants: '#150a48', sock: '#7a1fa8', ink: '#ffffff', foil: 1.4, cost: 14000, tip: '별자리와 유성이 흐르고, 움직일 때마다 오로라처럼 반짝인다' }
 };
 FB.BALLS = {
   classic: { name: '클래식', a: '#ffffff', b: '#17181d', trail: '#ffffff', cost: 0 },
@@ -84,7 +111,7 @@ FB.CELEBS = {
 
 // ---- 대회 ----
 FB.TOURS = [
-  { name: '동네 연습경기', sub: '골목 풋살장', venue: 'street', color: '#ff8a3c' },
+  { name: '우리 동네', sub: '골목 풋살장', venue: 'street', color: '#ff8a3c' },
   { name: '지역 대회', sub: '시민 체육관', venue: 'gym', color: '#2fb7ff' },
   { name: '지역대표 선발전', sub: '돔 아레나', venue: 'arena', color: '#9b5cff' },
   { name: '세계 챔피언십', sub: '월드 스타디움', venue: 'world', color: '#ffc62e' }
@@ -92,12 +119,26 @@ FB.TOURS = [
 // 경기별 별 목표 (첫 별 = 승리)
 FB.GOALS = [
   [['win', '승리하기'], ['score2', '2골 이상 넣기'], ['trick2', '개인기 돌파 2번 성공']],
-  [['win', '승리하기'], ['score3', '3골 이상 넣기'], ['steal4', '볼 4번 뺏기']],
+  [['win', '승리하기'], ['score2', '2골 이상 넣기'], ['steal3', '볼 3번 뺏기']],
   [['win', '승리하기'], ['concede1', '1실점 이하'], ['ult1', '필살기 쓰기']],
-  [['win', '승리하기'], ['score3', '3골 이상 넣기'], ['ultgoal', '필살기로 골 넣기']],
+  [['win', '승리하기'], ['score3', '3골 이상 넣기'], ['steal4', '볼 4번 뺏기']],
+  [['win', '승리하기'], ['pass8', '패스 8번 성공'], ['ultgoal', '필살기로 골 넣기']],
+  [['win', '승리하기'], ['score3', '3골 이상 넣기'], ['trick2', '개인기 돌파 2번 성공']],
+  [['win', '승리하기'], ['concede1', '1실점 이하'], ['steal5', '볼 5번 뺏기']],
+  [['win', '승리하기'], ['pass10', '패스 10번 성공'], ['ult1', '필살기 쓰기']],
+  [['win', '승리하기'], ['score3', '3골 이상 넣기'], ['trick3', '개인기 돌파 3번 성공']],
+  [['win', '승리하기'], ['concede1', '1실점 이하'], ['ult1', '필살기 쓰기']],
+  [['win', '승리하기'], ['by2', '2골 차 이상 승리'], ['ultgoal', '필살기로 골 넣기']],
+  [['win', '승리하기'], ['score3', '3골 이상 넣기'], ['pass10', '패스 10번 성공']],
+  [['win', '승리하기'], ['concede1', '1실점 이하'], ['trick3', '개인기 돌파 3번 성공']],
+  [['win', '승리하기'], ['score4', '4골 이상 넣기'], ['steal5', '볼 5번 뺏기']],
   [['win', '승리하기'], ['by2', '2골 차 이상 승리'], ['trick3', '개인기 돌파 3번 성공']],
   [['win', '승리하기'], ['concede1', '1실점 이하'], ['steal6', '볼 6번 뺏기']],
   [['win', '승리하기'], ['score4', '4골 이상 넣기'], ['perfect1', 'PERFECT 슛으로 골 넣기']],
+  [['win', '승리하기'], ['score3', '3골 이상 넣기'], ['ult1', '필살기 쓰기']],
+  [['win', '승리하기'], ['pass12', '패스 12번 성공'], ['steal5', '볼 5번 뺏기']],
+  [['win', '승리하기'], ['concede1', '1실점 이하'], ['ultgoal', '필살기로 골 넣기']],
+  [['win', '승리하기'], ['score4', '4골 이상 넣기'], ['trick3', '개인기 돌파 3번 성공']],
   [['win', '승리하기'], ['by2', '2골 차 이상 승리'], ['pass15', '패스 15번 성공']],
   [['win', '승리하기'], ['score4', '4골 이상 넣기'], ['concede1', '1실점 이하']],
   [['win', '승리하기'], ['by2', '2골 차 이상 승리'], ['ultgoal', '필살기로 골 넣기']]
@@ -118,10 +159,10 @@ const KEY = 'fc-blitz-v2';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
 FB.clean = (v, n) => Array.from(String(v || '').replace(/[<>&"'`\\]/g, '').trim()).slice(0, n).join('');
 const fresh = () => ({
-  v: 2, coins: 500, xp: 0, next: 0, stars: {}, seen: {}, team: 'FC 블리츠', country: '대한민국', region: '서울', captain: 'JW', names: {},
+  v: 2, coins: 500, xp: 0, next: 0, stars: {}, seen: {}, team: '우리동네 파이브', country: '대한민국', region: '서울', captain: 'JW', names: {},
   lv: Object.fromEntries(FB.SLOTS.map(k => [k, [0, 0, 0, 0, 0]])),
   tricks: ['step'], equip: Object.fromEntries(FB.SLOTS.map(k => [k, 'step'])),
-  kits: ['navy'], kit: 'navy', balls: ['classic'], ball: 'classic', celebs: ['fist'], celeb: 'fist', tactic: 'diamond',
+  kits: ['navy'], kit: 'navy', balls: ['classic'], ball: 'classic', celebs: ['fist'], celeb: 'fist', tactic: 'diamond', plan: { line: 'mid', mark: 'mix', atk: 'free', power: 'off' }, res: {}, v5: 1,
   rec: { goals: 0, wins: 0, losses: 0, tricks: 0, steals: 0, passes: 0, ults: 0, games: 0, by: {} }, claimed: {}, tut: false, champ: false, best: 0,
   opt: { bgm: 0.6, sfx: 0.9, vib: true, q: 'high', len: 60, auto: false, fast: false }
 });
@@ -129,7 +170,12 @@ FB.freshSave = fresh;
 FB.load = () => {
   const s = read(KEY), f = fresh();
   if (s) {
-    FB.save = { ...f, ...s, lv: { ...f.lv, ...s.lv }, equip: { ...f.equip, ...s.equip }, rec: { ...f.rec, ...s.rec }, opt: { ...f.opt, ...s.opt } };
+    FB.save = { ...f, ...s, lv: { ...f.lv, ...s.lv }, equip: { ...f.equip, ...s.equip }, rec: { ...f.rec, ...s.rec }, opt: { ...f.opt, ...s.opt }, plan: { ...f.plan, ...s.plan }, res: s.res || {} };
+    if (!s.v5) { // 10경기 → 24경기 일정으로 옮기기: 이긴 상대는 그대로 두고, 그 사이에 생긴 경기는 열어 준다
+      const q = FB.save, st = {}; q.v5 = 1; Object.entries(s.stars || {}).forEach(([i, a]) => { if (FB.OLD_IDX[i] !== undefined) st[FB.OLD_IDX[i]] = a; }); q.stars = st;
+      q.next = s.next >= 10 ? 24 : s.next ? FB.OLD_IDX[s.next - 1] + 1 : 0; q.seen = { ...s.seen }; if (q.next <= 5) delete q.seen.t1; if (q.team === 'FC 블리츠') q.team = f.team;
+      const was = { BY: 'B.Y', HY: 'H.Y', KIRA: 'KIRA', JW: 'J.W', JAY: 'JAY' }; q.names = { ...s.names }; FB.SLOTS.forEach(k => { if (q.names[k] === was[k]) delete q.names[k]; });
+    }
   } else { // 예전 게임에서 지은 팀·선수 이름은 이어받음
     const old = read('fc-blitz-setup') || {};
     FB.save = f;
@@ -150,19 +196,19 @@ const main = k => ({ BY: 0, HY: 1, KIRA: 2, JW: 3, JAY: 3 }[k]);
 FB.teamOvr = () => Math.round(FB.SLOTS.reduce((s, k) => s + FB.ovr(k), 0) / 5);
 FB.trainCost = (k, i) => 80 + FB.save.lv[k][i] * 60;
 FB.MAXLV = 10;
-FB.oppOvr = i => Math.round(60 + i * 3.1);
+FB.oppOvr = i => Math.round(60 + i * 28 / 23);
 FB.level = () => { let lv = 1, x = FB.save.xp, need = 100; while (x >= need) { x -= need; lv++; need = 100 + (lv - 1) * 50; } return { lv, x, need }; };
 FB.totalStars = () => Object.values(FB.save.stars).reduce((s, a) => s + a.filter(Boolean).length, 0);
 
 // ---- 이름·조사 바꿔 넣기 (원래 게임 규칙) ----
-const BASE = Object.fromEntries(Object.entries(FB.SQUAD).map(([k, s]) => [s.name, k]));
+const BASE = { 'B.Y': 'BY', 'H.Y': 'HY', KIRA: 'KIRA', 'J.W': 'JW', JAY: 'JAY' }; // 이야기 글에서 선수를 가리키는 표시
 const NAME_RE = /(B\.Y|H\.Y|KIRA|J\.W|JAY)(가|를|는|와|랑)?/g;
 const J = { 가: '이', 를: '을', 는: '은', 와: '과', 랑: '이랑' }, JP = { '이(가)': '가', '을(를)': '를', '은(는)': '는', '와(과)': '와' };
 const batchim = s => { const c = s.replace(/[^0-9A-Za-z가-힣]+$/, '').slice(-1), k = c.charCodeAt(0) - 0xAC00; return k >= 0 && k < 11172 ? k % 28 > 0 : /[013678lmnr]/i.test(c); };
 const josa = (w, j) => (j && batchim(w) ? J[j] : j);
 FB.josa = josa;
 FB.story = (t, i) => {
-  const m = FB.MATCHES[i], s = FB.save, nations = [...new Set([s.country, '일본', '스페인', '브라질', '포르투갈', '아르헨티나', '이란', '이탈리아'])].join(', ');
+  const m = FB.MATCHES[i], s = FB.save, nations = [...new Set([s.country, '미국', '모로코', '이란', '아르헨티나', '일본', '스페인', '브라질'])].join(', ');
   const v = { country: s.country, region: s.region, team: s.team, captain: FB.nameOf(s.captain), opp: m.team.name, oppCountry: m.team.country || '', nations };
   return t.replace(NAME_RE, (_, b, j = '') => { const n = FB.nameOf(BASE[b]); return n + josa(n, j); })
     .replace(/\{(\w+)\}/g, (o, k) => v[k] ?? o)

@@ -82,26 +82,34 @@ function weldWeights(q, it, fix) { // 뼈 가중치를 이웃끼리 고르게 �
   for (let i = 0; i < n; i++) { const a = A.subarray(id[i] * Z, id[i] * Z + Z), o = [...a.keys()].sort((x, y) => a[y] - a[x]).slice(0, 4), t = o.reduce((s, j) => s + a[j], 0) || 1; let left = 255; for (let e = 3; e >= 0; e--) { const v = e ? Math.round(a[o[e]] / t * 255) : left; Jn[i * 4 + e] = o[e]; W[i * 4 + e] = v; left -= v; } }
 }
 const HEM = (w, x, y) => { const k = clamp((1.0 - y) / .06, 0, 1) * .72; for (const j of [7, 10, 19, 21, 20, 22]) { w[0] += w[j] * k; w[j] *= 1 - k; } }; // 상의 밑단은 허벅지보다 골반을 따라간다
+const WAIST = (w, x, y) => { const k = smooth(clamp((y - .80) / .10, 0, 1)) * .8; for (const j of [7, 10, 19, 21, 20, 22]) { w[0] += w[j] * k; w[j] *= 1 - k; } }; // 바지 허리도 골반을 따라간다
 const SMOOTH = { jersey: 3, shorts: 3, sock: 2, skin: 2, shoe: 0 };
 function part(p, o, gk) { // 조각 하나 풀기 + 손질
   const a = new Int16Array(bin, p.p, p.n * 3), b = new Int8Array(bin, p.nn, p.n * 3), u = new Uint16Array(bin, p.uv, p.n * 2), q = { P: new Float32Array(p.n * 3), N: new Float32Array(p.n * 3), U: new Float32Array(p.n * 2), Jn: new Uint8Array(new Uint8Array(bin, p.j, p.n * 4)), W: new Uint8Array(new Uint8Array(bin, p.w, p.n * 4)), K: new Float32Array(p.n * 2), I: Array.from(new Uint16Array(bin, p.i, p.c)) };
-  for (let i = 0; i < p.n * 3; i++) { q.P[i] = a[i] / 16000; q.N[i] = b[i] / 127; } if (p.k in SMOOTH) weldNormals(q, SMOOTH[p.k]); if (p.k === 'jersey') weldWeights(q, 5, HEM); if (p.k === 'shorts') weldWeights(q, 3);
+  for (let i = 0; i < p.n * 3; i++) { q.P[i] = a[i] / 16000; q.N[i] = b[i] / 127; } if (p.k in SMOOTH) weldNormals(q, SMOOTH[p.k]); if (p.k === 'jersey') weldWeights(q, 5, HEM); if (p.k === 'shorts') weldWeights(q, 3, WAIST);
   for (let i = 0; i < p.n; i++) {
     let x = q.P[i * 3], y = q.P[i * 3 + 1], z = q.P[i * 3 + 2], s = 0, uu = u[i * 2] / 65535, vv = u[i * 2 + 1] / 65535, k = KIND[p.k] || 0; const nx = q.N[i * 3], ny = q.N[i * 3 + 1], nz = q.N[i * 3 + 2];
     if (gk && (p.k === 'palm' || p.k === 'skin' && Math.abs(x) > .2)) { const h = p.k === 'palm' || Math.abs(x) > .5; s = h ? .013 : .004; k = 0; uu = (h ? 928 : 992) / 1024; vv = 608 / 1024; if (p.k === 'palm') { const hx = Math.sign(x) * (J.hL[0]); x = hx + (x - hx) * 1.12; z = J.hL[2] + (z - J.hL[2]) * 1.2; } }
     if (gk && p.k === 'skin' && y < .75 && y > .4) { k = 0; s = .003; uu = 992 / 1024; vv = 608 / 1024; }
     if (p.k === 'skin' && y < .7 && y > .4) s -= .009 * clamp((.468 - y) / .012, 0, 1); // 양말 속 다리는 안으로 넣어 살이 뚫고 나오지 않게
-    if (p.k === 'sock' && y > .40) s += .0055 * smooth((y - .40) / .04); if (p.k === 'shoe') { if (y < .026) y *= .15; s += .001; }
+    if (p.k === 'jersey') s += .012 * smooth(clamp((1.02 - y) / .10, 0, 1)); if (p.k === 'sock' && y > .40) s += .0055 * smooth((y - .40) / .04); if (p.k === 'shoe') { if (y < .026) y *= .15; s += .001; }
     if (EYE[p.k]) { eq[0] = x; eq[1] = y; eyeUp(x, y, z, eq); x = eq[0]; y = eq[1]; }
     if (p.k === 'brow') { y += (Math.abs(x) - .031) * .16 - .0035; z += .0025; }
     if (p.k === 'skin' && y > 1.4 || p.k === 'face') { const e = [x / .075, (y - 1.505) / .11, (z + .012) / .1], l = Math.hypot(...e) || 1, t = p.n === 188 ? .3 : .82; q.N[i * 3] = nx * (1 - t) + e[0] / l * t; q.N[i * 3 + 1] = ny * (1 - t) + e[1] / l * t; q.N[i * 3 + 2] = nz * (1 - t) + e[2] / l * t; }
     q.P[i * 3] = x + nx * s; q.P[i * 3 + 1] = y + ny * s; q.P[i * 3 + 2] = z + nz * s; q.U[i * 2] = uu; q.U[i * 2 + 1] = 1 - vv; q.K[i * 2] = k; q.K[i * 2 + 1] = p.ol;
   }
+  if (p.k === 'jersey') q.hem = q.P.reduce((m, v, i) => (i % 3 === 1 && v < m ? v : m), 9);
   return q;
+}
+// 상의 속으로 들어간 하의와 살은 상의보다 안쪽으로 밀어 넣는다. 밑단이 바지에 파묻히거나 점처럼 비치지 않게
+function tuck(q, jer) {
+  const T3 = []; for (let i = 0; i < jer.I.length; i += 3) { const t = [0, 1, 2].map(e => { const v = jer.I[i + e] * 3; return [jer.P[v], jer.P[v + 1], jer.P[v + 2]]; }); if (Math.min(t[0][1], t[1][1], t[2][1]) < 1.2) T3.push(t); }
+  const zc = .0, hit = (y, dx, dz) => { let best = 0; for (const [a, b, c] of T3) { if ((a[1] < y && b[1] < y && c[1] < y) || (a[1] > y && b[1] > y && c[1] > y)) continue; const L = []; for (const [u, v] of [[a, b], [b, c], [c, a]]) if ((u[1] - y) * (v[1] - y) <= 0 && u[1] !== v[1]) { const t = (y - u[1]) / (v[1] - u[1]); L.push([u[0] + (v[0] - u[0]) * t, u[2] + (v[2] - u[2]) * t - zc]); } if (L.length < 2) continue; const [p, r] = L, s0 = p[0] * dz - p[1] * dx, s1 = r[0] * dz - r[1] * dx; if (s0 * s1 > 0 || s0 === s1) continue; const t = s0 / (s0 - s1), d = (p[0] + (r[0] - p[0]) * t) * dx + (p[1] + (r[1] - p[1]) * t) * dz; if (d > best && d < .3) best = d; } return best; };
+  for (let i = 0; i < q.P.length / 3; i++) { const x = q.P[i * 3], y = q.P[i * 3 + 1], z = q.P[i * 3 + 2] - zc; if (y < .8 || y > 1.2) continue; const r = Math.hypot(x, z); if (r < .02 || r > .26) continue; const dx = x / r, dz = z / r, R = hit(Math.max(y, jer.hem + .004), dx, dz); if (!R) continue; const lim = R - .010 - .014 * clamp((y - jer.hem) / .05, 0, 1) + .9 * Math.max(0, jer.hem - y); if (r > lim) { q.P[i * 3] = dx * lim; q.P[i * 3 + 2] = zc + dz * lim; } }
 }
 function geometry(o, fine) { // 머리 모양·골레이로 여부별로 조각을 합침. fine = 가까이 볼 때 쓰는 매끄러운 모델
   const key = [o.body, !!o.goggles, fine ? 1 : 0].join(); if (geoCache[key]) return geoCache[key];
-  const gk = o.body === 'JAY', ps = D.parts.filter(p => (p.hair ? false : p.k === 'helm' ? false : p.k === 'gog' ? o.goggles : p.k === 'hand' ? !gk : p.k === 'palm' ? gk : true)), ex = [COLLAR, FB.hairPart(o.body, !!fine), ...(gk ? HELM : [])], Q = ps.map(p => { const q = part(p, o, gk); return fine && p.k in SMOOTH ? refine(q) : q; }), morph = [];
+  const gk = o.body === 'JAY', ps = D.parts.filter(p => (p.hair ? false : p.k === 'helm' ? false : p.k === 'gog' ? o.goggles : p.k === 'hand' ? !gk : p.k === 'palm' ? gk : true)), ex = [COLLAR, FB.hairPart(o.body, !!fine), ...(gk ? HELM : [])], jer = part(D.parts.find(p => p.k === 'jersey'), o, gk), Q = ps.map(p => { const q = part(p, o, gk); if (p.k === 'shorts' || p.k === 'skin') tuck(q, jer); return fine && p.k in SMOOTH ? refine(q) : q; }), morph = [];
   const n = Q.reduce((s, q) => s + q.P.length / 3, 0) + ex.reduce((s, e) => s + e.n, 0), c = Q.reduce((s, q) => s + q.I.length, 0) + ex.reduce((s, e) => s + e.I.length, 0); const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), Jn = new Uint8Array(n * 4), W = new Uint8Array(n * 4), K = new Float32Array(n * 2), I = new Uint16Array(c); let v = 0, ii = 0;
   Q.forEach((q, i) => { const p = ps[i], m = q.P.length / 3; P.set(q.P, v * 3); N.set(q.N, v * 3); U.set(q.U, v * 2); Jn.set(q.Jn, v * 4); W.set(q.W, v * 4); K.set(q.K, v * 2); for (let e = 0; e < q.I.length; e++) I[ii + e] = q.I[e] + v; if (p.t) morph.push({ v, n: p.n, t: Object.fromEntries(Object.entries(p.t).map(([k, off]) => [k, new Int16Array(bin, off, p.n * 3)])) }); v += m; ii += q.I.length; });
   for (const e of ex) { P.set(e.P, v * 3); N.set(e.N, v * 3); U.set(e.U, v * 2); e.I.forEach((a, i) => { I[ii + i] = a + v; }); for (let i = v; i < v + e.n; i++) { Jn[i * 4] = e.bone; W[i * 4] = 255; K[i * 2] = e.k; K[i * 2 + 1] = e.ol; } v += e.n; ii += e.I.length; }
@@ -114,32 +122,34 @@ let skinImg = null; const texCache = {};
 FB.loadPlayers = () => new Promise(r => { skinImg = new Image(); skinImg.onload = skinImg.onerror = () => r(); skinImg.src = D.skin; });
 const NAVY = '#1e2850', GOLD = '#d9a648', mixHex = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
 FB.mixHex = mixHex;
+const lum = h => [1, 3, 5].reduce((s, i, k) => s + parseInt(h.slice(i, i + 2), 16) / 255 * [.3, .59, .11][k], 0);
 FB.playerTex = o => {
-  const Z = o.hi ? 2 : 1, key = JSON.stringify([o.body, o.kit, o.trim, o.dye, o.num, o.label, o.eye, o.tan, Z]); if (texCache[key]) return texCache[key];
+  const Z = o.hi ? 2 : 1, key = JSON.stringify([o.body, o.kit, o.trim, o.dye, o.num, o.label, o.eye, o.tan, Z, o.pat, o.alt, o.pants, o.sock, o.ink, o.dim, o.base]); if (texCache[key]) return texCache[key];
   const c = cv(1024 * Z, 1024 * Z), x = c.getContext('2d'); x.scale(Z, Z); x.drawImage(skinImg, 0, 0, 1024, 512);
   const tint = (X, Y, w, h, col, op = 'multiply') => { const t = cv(w * Z, h * Z), q = t.getContext('2d'); q.drawImage(c, X * Z, Y * Z, w * Z, h * Z, 0, 0, w * Z, h * Z); q.globalCompositeOperation = op; q.fillStyle = col; q.fillRect(0, 0, w * Z, h * Z); q.globalCompositeOperation = 'destination-in'; q.drawImage(c, X * Z, Y * Z, w * Z, h * Z, 0, 0, w * Z, h * Z); x.clearRect(X, Y, w, h); x.drawImage(t, X, Y, w, h); };
   const hair = o.dye; FB.hairTex(x, 768, 256, hair); drawEyes(x, c, Z, o.eye || '#7a5230', mixHex(hair, '#140a18', hair === '#e4e8f2' ? .5 : .55)); if (o.tan) { tint(0, 0, 512, 512, o.tan); tint(512, 256, 256, 256, o.tan); }
-  const kit = o.kit, trim = o.trim, dk = mixHex(kit, '#000000', .35), lt = mixHex(kit, '#ffffff', .1), KX = v => (v + .34) / .68 * 384, KY = v => 512 + (1.42 - v) / .54 * 304;
+  const kit = o.kit, trim = o.trim, ink = o.ink || trim, side = !o.pat || o.pat === 'side', dim = v => (o.dim ? mixHex(v, '#04060f', o.dim) : v), pants = o.pants ? dim(o.pants) : kit, sock = o.sock ? dim(o.sock) : kit, dk = mixHex(kit, '#000000', .35), lt = mixHex(kit, '#ffffff', .1), KX = v => (v + .34) / .68 * 384, KY = v => 512 + (1.42 - v) / .54 * 304;
   const poly = (pts, col) => { x.fillStyle = col; x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill(); };
-  const text = (s, X, Y, size, col, max, ol = 0) => { x.font = `900 ${size}px Paperlogy, Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; if (ol) { x.lineWidth = ol; x.strokeStyle = dk; x.strokeText(s, X, Y, max); } x.fillStyle = col; x.fillText(s, X, Y, max); };
+  const text = (s, X, Y, size, col, max, ol = 0) => { x.font = `900 ${size}px Paperlogy, Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; if (ol) { x.lineWidth = ol; x.strokeStyle = o.pat && lum(ink) < .35 ? '#ffffff' : dk; x.strokeText(s, X, Y, max); } x.fillStyle = col; x.fillText(s, X, Y, max); };
   for (const bk of [0, 1]) { // 상의 앞·뒤
-    x.save(); x.translate(bk * 384, 0); x.beginPath(); x.rect(0, 512, 384, 304); x.clip(); x.fillStyle = kit; x.fillRect(0, 512, 384, 304);
-    for (const s of [-1, 1]) {
+    x.save(); x.translate(bk * 384, 0); x.beginPath(); x.rect(0, 512, 384, 304); x.clip(); if (side) { x.fillStyle = kit; x.fillRect(0, 512, 384, 304); } else { x.save(); x.translate(192, 512); x.scale(5.64, 5.64); FB.paintKit(x, { ...o, kit: o.base || kit }, bk); x.restore(); }
+    for (const s of side ? [-1, 1] : []) {
       const X = v => KX(v * s);
       poly([[X(.055), KY(1.42)], [X(.075), KY(1.42)], [X(.165), KY(1.24)], [X(.15), KY(1.235)]], trim); // 어깨 선
       poly([[X(.285), KY(1.5)], [X(.297), KY(1.5)], [X(.297), KY(1.2)], [X(.285), KY(1.2)]], trim); poly([[X(.304), KY(1.5)], [X(.34), KY(1.5)], [X(.34), KY(1.2)], [X(.304), KY(1.2)]], dk);
       poly([[X(.2), KY(1.365)], [X(.225), KY(1.33)], [X(.2), KY(1.295)], [X(.212), KY(1.295)], [X(.238), KY(1.33)], [X(.212), KY(1.365)]], trim);
     }
     x.fillStyle = trim; x.fillRect(0, KY(.876), 384, 9);
-    if (!bk) { poly([[KX(-.075), KY(1.42)], [KX(0), KY(1.318)], [KX(.075), KY(1.42)]], trim); poly([[KX(-.06), KY(1.42)], [KX(0), KY(1.338)], [KX(.06), KY(1.42)]], dk); text(o.num, KX(0), KY(1.165), 62, trim, 90, 6);
+    if (!bk) { poly([[KX(-.075), KY(1.42)], [KX(0), KY(1.318)], [KX(.075), KY(1.42)]], trim); poly([[KX(-.06), KY(1.42)], [KX(0), KY(1.338)], [KX(.06), KY(1.42)]], dk); text(o.num, KX(0), KY(1.165), 62, ink, 90, side ? 6 : 11);
       const cx = KX(.085), cy = KY(1.255); poly([[cx - 13, cy - 14], [cx, cy - 18], [cx + 13, cy - 14], [cx + 12, cy + 5], [cx, cy + 17], [cx - 12, cy + 5]], trim); poly([[cx + 3, cy - 11], [cx - 7, cy + 2], [cx - 1, cy + 2], [cx - 3, cy + 11], [cx + 7, cy - 3], [cx + 1, cy - 3]], dk); }
-    else { text(o.num, KX(0), KY(1.11), 112, trim, 150, 8); if (o.label) text(o.label, KX(0), KY(1.285), 25, trim, 130, 4); }
+    else { text(o.num, KX(0), KY(1.11), 112, ink, 150, side ? 8 : 15); if (o.label) text(o.label, KX(0), KY(1.285), 25, ink, 130, side ? 4 : 8); }
     x.restore();
-    x.save(); x.translate(bk * 192, 0); x.beginPath(); x.rect(0, 816, 192, 160); x.clip(); x.fillStyle = kit; x.fillRect(0, 816, 192, 160); // 반바지
+    x.save(); x.translate(bk * 192, 0); x.beginPath(); x.rect(0, 816, 192, 160); x.clip(); x.fillStyle = pants; x.fillRect(0, 816, 192, 160); // 반바지
+    if (o.foil) { const g = x.createLinearGradient(0, 900, 0, 976); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, dim(o.kit)); x.fillStyle = g; x.fillRect(0, 816, 192, 160); }
     for (const s of [-1, 1]) { const X = v => (v * s + .24) / .48 * 192, Y = v => 816 + (.99 - v) / .39 * 160; x.fillStyle = trim; x.fillRect(0, Y(.638), 192, 3); }
-    if (!bk) text(o.num, 134, 915, 30, trim, 40); x.restore();
+    if (!bk) text(o.num, 134, 915, 30, [trim, ink, kit].find(v => Math.abs(lum(v) - lum(pants)) > .22) || '#ffffff', 40); x.restore();
   }
-  x.fillStyle = kit; x.fillRect(384, 816, 128, 160); x.fillStyle = trim; x.fillRect(384, 822, 128, 8); x.fillRect(384, 835, 128, 4); poly([[440, 850], [456, 850], [452, 905], [448, 918], [444, 905]], dk); // 양말
+  x.fillStyle = sock; x.fillRect(384, 816, 128, 160); x.fillStyle = trim; x.fillRect(384, 822, 128, 8); x.fillRect(384, 835, 128, 4); // 양말
   const sh = o.shoe || '#23262f'; x.fillStyle = sh; x.fillRect(512, 816, 160, 64); x.fillStyle = '#f3ead8'; x.fillRect(512, 863, 160, 17); poly([[572, 830], [586, 830], [566, 862], [552, 862]], trim); poly([[594, 834], [604, 834], [588, 862], [578, 862]], trim); x.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 4; i++) x.fillRect(610 + i * 9, 822 + i * 5, 5, 12);
   if (o.body === 'JAY') drawGear(x, 768, 704, kit === NAVY ? '#22356e' : o.gear || mixHex(kit, '#ffffff', .05), Z);
   x.fillStyle = kit; x.fillRect(960, 512, 64, 64); x.fillStyle = trim; x.fillRect(960, 562, 64, 14); x.fillStyle = trim; x.fillRect(960, 516, 64, 8); // 옷깃
@@ -160,7 +170,7 @@ FB.clearPlayers = () => { for (const k in texCache) { texCache[k].dispose(); del
 // ---- 셀 셰이더 ----
 const SKIN = 'uniform mat4 uB[23]; attribute vec4 aJ; attribute vec4 aW; attribute vec2 aK; varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying vec3 vR; varying float vK;\nmat4 sk(){ return uB[int(aJ.x)]*aW.x + uB[int(aJ.y)]*aW.y + uB[int(aJ.z)]*aW.z + uB[int(aJ.w)]*aW.w; }\n';
 const VS = SKIN + 'void main(){ mat4 m = modelMatrix * sk(); vec4 p = m * vec4(position,1.0); vN = normalize(mat3(m) * normal); vP = p.xyz; vUv = uv; vK = aK.x; vR = position; vec4 e = viewMatrix * p; if (vK > 4.5) e.xyz *= 1.0 - 0.0035 / max(-e.z, 0.1); gl_Position = projectionMatrix * e; }';
-const FS = `uniform sampler2D map; uniform vec3 uL, uLit, uShade, uGlow, uRim, uTrim, uDark; uniform float uIce, uFlash, uAmb, uSide; varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying vec3 vR; varying float vK;
+const FS = `uniform sampler2D map; uniform vec3 uL, uLit, uShade, uGlow, uRim, uTrim, uDark; uniform float uIce, uFlash, uAmb, uSide, uFoil, uT; varying vec2 vUv; varying vec3 vN; varying vec3 vP; varying vec3 vR; varying float vK;
 float band(float d, float w){ float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
 void main(){ vec4 t = texture2D(map, vUv); float k = floor(vK + 0.5); if (t.a < (k == 5.0 ? 0.5 : 0.42)) discard; vec3 c = t.rgb; vec3 N = normalize(vN), V = normalize(cameraPosition - vP); if (!gl_FrontFacing && k != 2.0) N = -N; float nl = dot(N, uL), fr = 1.0 - max(dot(N, V), 0.0);
  // 유니폼 옆선: 펼친 그림이 아니라 몸의 앞뒤 위치로 그려서 찢어지지 않는다
@@ -172,6 +182,9 @@ void main(){ vec4 t = texture2D(map, vUv); float k = floor(vK + 0.5); if (t.a < 
  if (k == 1.0 || k == 3.0) { c += base * vec3(0.30,0.06,0.03) * (1.0 - abs(s * 2.0 - 1.0)) * 0.8; } // 살결: 그림자 경계에 도는 붉은 기
  if (k == 2.0) { vec3 vn = normalize((viewMatrix * vec4(N,0.0)).xyz); float w = 0.5 + 0.5 * sin(vUv.x * 720.0), y = vn.y - 0.52 + 0.06 * w + 0.07 * sin(vUv.x * 97.0) + 0.05 * sin(vR.x * 60.0); float b = smoothstep(-0.045 - 0.05 * w, -0.02, y) * (1.0 - smoothstep(0.05, 0.075 + 0.06 * w, y)) * smoothstep(0.0, 0.3, vn.z); c += (base * 0.75 + 0.05) * b * (0.18 + s * 0.62); }
  if (k == 0.0 || k == 4.0) c *= 1.0 + 0.16 * smoothstep(0.62, 0.80, nl); if (k == 4.0) c *= 1.0 + 0.55 * smoothstep(0.955, 0.965, dot(N, normalize(uL + V)));
+ if (k == 0.0 && uFoil > 0.0) { // 고급 유니폼: 천을 훑고 지나가는 빛줄기 + 보는 각도에 따라 바뀌는 반짝임
+  float w = fract((vR.x * 0.8 + vR.y) * 0.55 - uT * 0.22), sw = smoothstep(0.0, 0.05, w) * (1.0 - smoothstep(0.05, 0.13, w)); vec3 hue = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0,0.33,0.67) + fr * 1.6 + vR.y * 0.9 + uT * 0.05));
+  float sp = pow(max(dot(N, normalize(uL + V)), 0.0), 14.0) * (0.25 + 0.75 * smoothstep(0.90, 1.04, vR.y)); vec3 tint = uFoil > 1.2 ? hue : uTrim; c += (sw * 0.42 + sp * 0.30) * min(uFoil, 1.0) * mix(tint, vec3(1.0), 0.35) * (0.07 + lum * 1.1); if (uFoil > 1.2) c += hue * 0.10 * smoothstep(0.25, 0.8, fr); }
  c += uRim * smoothstep(0.60, 0.74, fr * (0.74 + 0.36 * nl)) * (k == 5.0 ? 0.0 : 1.0) * (base * 0.42 + 0.012);
  float g = dot(c, vec3(0.3,0.6,0.1)); c = max(vec3(0.0), mix(vec3(g), c, 1.08)); c = mix(c, mix(vec3(0.10,0.38,0.75), vec3(0.85,0.97,1.0), smoothstep(0.0,0.5,g + fr * 0.35)), uIce);
  c += uGlow * (0.10 + 0.9 * smoothstep(0.35, 0.85, fr)); c = mix(c, vec3(1.0), uFlash); gl_FragColor = vec4(c, 1.0);
@@ -179,13 +192,13 @@ void main(){ vec4 t = texture2D(map, vUv); float k = floor(vK + 0.5); if (t.a < 
 }`;
 const VO = SKIN + 'uniform float uO; uniform vec2 uRes; void main(){ mat4 m = modelMatrix * sk(); vec4 e = viewMatrix * m * vec4(position,1.0); e.xyz *= 1.0 + (aK.x > 1.5 && aK.x < 3.5 ? 0.012 : 0.003) / max(-e.z, 0.1); vec4 p = projectionMatrix * e; vec3 n = normalize(mat3(projectionMatrix * viewMatrix) * mat3(m) * normal); float w = min(uO * 1.45 * aK.y, 0.015 * aK.y * uRes.y / max(p.w, 0.1)); p.xy += normalize(n.xy + 1e-5) * w * 2.0 / uRes * p.w * step(0.01, aK.y); if (aK.y < 0.01) p = vec4(2.0,2.0,2.0,1.0); vUv = uv; vK = aK.x; vN = normal; vP = p.xyz; gl_Position = p; }';
 const FO = 'uniform sampler2D map; uniform vec3 uOC; uniform float uOM, uIce; varying vec2 vUv; varying float vK; void main(){ vec3 c = mix(vec3(0.012,0.010,0.035), texture2D(map, vUv).rgb * vec3(0.30,0.16,0.18), vK > 0.5 && vK < 3.5 ? 0.75 : 0.25); c = mix(c, vec3(0.1,0.3,0.6), uIce); gl_FragColor = vec4(mix(c, uOC, uOM), 1.0);\n#include <colorspace_fragment>\n}';
-FB.light = { L: new T.Vector3(.45, .8, .5).normalize(), lit: new T.Color(1.04, 1.02, 1), shade: new T.Color(.56, .56, .84), rim: new T.Color(.55, .6, .7), res: new T.Vector2(390, 844), out: { value: 1.6 }, bounce: { value: new T.Color(.42, .4, .4) } };
+FB.light = { L: new T.Vector3(.45, .8, .5).normalize(), lit: new T.Color(1.04, 1.02, 1), shade: new T.Color(.56, .56, .84), rim: new T.Color(.55, .6, .7), res: new T.Vector2(390, 844), out: { value: 1.6 }, bounce: { value: new T.Color(.42, .4, .4) }, t: { value: 0 } };
 
 const eu = new T.Euler(), qI = new T.Quaternion(), q2 = new T.Quaternion(), one = new T.Vector3(1, 1, 1), W = Array.from({ length: 13 }, () => new T.Matrix4()), Q = Array.from({ length: 13 }, () => new T.Quaternion()), mt = new T.Matrix4(), pv = new T.Vector3();
 // o: {body: 머리·체형, kit, trim, dye(머리색), num, label, eye, tan, goggles, scale, hi}
 FB.makePlayer = o => {
   const G = geometry(o, FB.fine !== false || o.own), Glo = o.own || FB.fine === false ? null : geometry(o, false), L = FB.light, geo = o.own ? G.clone() : G; geo.morph = G.morph;
-  const U = { map: { value: FB.playerTex(o) }, uB: { value: Array.from({ length: 23 }, () => new T.Matrix4()) }, uL: { value: L.L }, uLit: { value: L.lit }, uShade: { value: L.shade }, uRim: { value: L.rim }, uGlow: { value: new T.Color(0, 0, 0) }, uIce: { value: 0 }, uFlash: { value: 0 }, uAmb: { value: 0 }, uTrim: { value: new T.Color(o.trim) }, uDark: { value: new T.Color(mixHex(o.kit, '#000000', .35)) }, uSide: { value: 1 } };
+  const U = { map: { value: FB.playerTex(o) }, uB: { value: Array.from({ length: 23 }, () => new T.Matrix4()) }, uL: { value: L.L }, uLit: { value: L.lit }, uShade: { value: L.shade }, uRim: { value: L.rim }, uGlow: { value: new T.Color(0, 0, 0) }, uIce: { value: 0 }, uFlash: { value: 0 }, uAmb: { value: 0 }, uTrim: { value: new T.Color(o.trim) }, uDark: { value: new T.Color(mixHex(o.kit, '#000000', .35)) }, uSide: { value: !o.pat || o.pat === 'side' ? 1 : 0 }, uFoil: { value: o.foil || 0 }, uT: FB.light.t };
   const UO = { map: U.map, uB: U.uB, uIce: U.uIce, uO: L.out, uRes: { value: L.res }, uOC: { value: new T.Color(1, 1, 1) }, uOM: { value: 0 } };
   const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: T.DoubleSide }), mo = new T.ShaderMaterial({ uniforms: UO, vertexShader: VO, fragmentShader: FO, side: T.BackSide });
   const mesh = new T.Mesh(geo, mat), ol = new T.Mesh(geo, mo), root = new T.Group(); mesh.frustumCulled = ol.frustumCulled = false; root.add(mesh, ol); root.scale.setScalar(o.scale || 1);
@@ -202,13 +215,14 @@ FB.makePlayer = o => {
     },
     lod(d) { if (Glo) { const q = d > 10.5 ? Glo : G; if (mesh.geometry !== q) mesh.geometry = ol.geometry = q; } }, // 멀리 있는 선수는 가벼운 모델로
     at(b, v, off) { v.set(...(off || [0, 0, 0])); if (b === 2) v.multiplyScalar(HEAD); return v.applyMatrix4(me.W[b]).applyMatrix4(root.matrixWorld); },
+    hands(v) { me.at(4, v, [0, -.3, .02]); return v.add(me.at(6, hv, [0, -.3, .02])).multiplyScalar(.5); }, // 두 손바닥의 한가운데 = 잡은 볼의 중심
     // 표정: {2: 화남, 3: 웃음, 10: 눈 감기, 23: 입 벌림} (0~1). own: true 로 만든 선수만
     face(e) { if (!o.own) return; const P = geo.attributes.position.array, P0 = G.attributes.position.array; for (const m of geo.morph) for (let i = 0; i < m.n * 3; i++) { let v = P0[m.v * 3 + i]; for (const k in e) v += m.t[k][i] / 160000 * e[k]; P[m.v * 3 + i] = v; } geo.attributes.position.needsUpdate = true; },
     dispose() { if (o.own) geo.dispose(); mat.dispose(); mo.dispose(); }
   };
   return me;
 };
-const HEAD = 1.13, HEADM = new T.Matrix4().makeScale(HEAD, HEAD, HEAD).multiply(INV[2]); // 만화 비율: 머리를 조금 크게
+const hv = new T.Vector3(), HEAD = 1.13, HEADM = new T.Matrix4().makeScale(HEAD, HEAD, HEAD).multiply(INV[2]); // 만화 비율: 머리를 조금 크게
 const INV_T = { 3: inv(REST[3]), 5: inv(REST[5]) };
 FB.LOOK = { BY: { dye: '#d8323c', eye: '#8a4a2a', num: 9 }, HY: { dye: '#2c303c', eye: '#5a6472', num: 11, goggles: true, shoe: '#2a2d3a' }, KIRA: { dye: '#e4e8f2', eye: '#5a7fae', num: 10, shoe: '#23305c' }, JW: { dye: '#262b3a', eye: '#4a6f9a', num: 8, shoe: '#eef1f7' }, JAY: { dye: '#20222c', eye: '#5a7088', num: 1, shoe: '#eef1f7', tan: '#f6dfc4' } };
 
@@ -223,18 +237,20 @@ const mirror = a => {
 };
 const READY = { hips: .12, chest: .14, head: -.2, aL: [.12, .22, .34], fL: -.62, aR: [.12, -.22, -.34], fR: -.62, tL: [-.42, 0, .14], sL: .62, oL: -.18, tR: [-.42, 0, -.14], sR: .62, oR: -.18, p: [0, -.05, 0] };
 const tmp = new Float32Array(PN), PI = Math.PI;
+// 볼을 두 손으로 잡는 팔 (양 손바닥 사이가 정확히 볼 하나 너비가 되도록 계산한 각도): 가슴에 안기 · 얼굴 앞에서 잡기 · 머리 위로 뻗어 잡기
+const both = (a, f) => ({ aL: a, aR: [a[0], -a[1], -a[2]], fL: [f[0], 0, f[1]], fR: [f[0], 0, -f[1]] }), HOLD = both([-.12, -.16, .32], [-1.3, -.14]), HIGH = both([-.80, .02, .01], [-1.05, -.06]), OVER = both([-2.16, -.68, .42], [-.69, 0]);
 const A = { // 동작: 길이(초) + 키프레임 [시간, 자세]
   kick: { dur: .5, keys: [[0, P(READY)], [.3, P({ hips: [.05, .35, 0], chest: [-.1, -.45, 0], aL: [-.7, 0, 1.3], fL: -.4, aR: [.8, 0, -.7], fR: -.5, tR: [.95, 0, -.15], sR: 1.5, oR: .5, tL: -.3, sL: .4, p: [0, -.04, 0] })],
     [.5, P({ hips: [-.12, -.3, 0], chest: [.25, .35, 0], aL: [.8, 0, .8], fL: -.4, aR: [-.7, 0, -.9], fR: -.3, tR: [-1.35, 0, .1], sR: .12, oR: .5, tL: [.18, 0, .05], sL: .22, p: [0, .02, 0] })], [.72, P({ hips: [-.15, -.35, 0], chest: [.2, .4, 0], aL: [.7, 0, .8], fL: -.5, aR: [-.6, 0, -.8], fR: -.4, tR: [-1.5, 0, .2], sR: .5, tL: .2, sL: .25, p: [0, .05, 0] })], [1, P(READY)]] },
   super: { dur: .85, keys: [[0, P(READY)], [.35, P({ hips: [-.35, .6, 0], chest: [-.35, -.6, 0], aL: [-1.6, 0, 1.5], fL: -.2, aR: [1.2, 0, -1.2], fR: -.3, tR: [1.5, 0, -.3], sR: 1.9, oR: .6, tL: -.5, sL: .9, p: [0, .55, 0] })],
     [.55, P({ hips: [.2, -.6, .2], chest: [.45, .5, 0], aL: [1.2, 0, 1], fL: -.3, aR: [-1.2, 0, -1.2], fR: -.2, tR: [-1.7, 0, .2], sR: .05, oR: .6, tL: [.5, 0, .1], sL: .9, p: [0, .5, 0] })], [.8, P({ hips: [.25, -.5, .1], chest: [.4, .3, 0], aL: [1, 0, 1], aR: [-1, 0, -1], tR: -1.2, sR: .6, tL: -.5, sL: 1.1, p: [0, -.12, 0] })], [1, P(READY)]] },
   pass: { dur: .34, keys: [[0, P(READY)], [.3, P({ hips: [.08, .2, 0], chest: [.05, -.25, 0], aL: [-.3, 0, .8], fL: -.6, aR: [.5, 0, -.6], fR: -.6, tR: [.55, .5, -.2], sR: .8, tL: -.3, sL: .45, p: [0, -.04, 0] })], [.55, P({ hips: [.05, -.1, 0], chest: [.12, .2, 0], aL: [.4, 0, .7], fL: -.6, aR: [-.3, 0, -.7], fR: -.6, tR: [-.85, .6, -.1], sR: .2, tL: [0, 0, .05], sL: .3, p: [0, -.02, 0] })], [1, P(READY)]] },
-  throw: { dur: .55, keys: [[0, P(READY)], [.4, P({ hips: [-.1, -.5, 0], chest: [-.25, -.5, 0], aR: [-2.9, 0, -.4], fR: -.9, aL: [-1.2, 0, .4], fL: -.2, tL: -.7, sL: .4, tR: .3, sR: .3 })], [.62, P({ hips: [.25, .4, 0], chest: [.35, .45, 0], aR: [-1.2, 0, -.1], fR: -.1, aL: [.7, 0, .4], fL: -.6, tL: -.5, sL: .5, tR: .5, sR: .5, p: [0, -.05, 0] })], [1, P(READY)]] },
+  throw: { dur: .55, keys: [[0, P({ ...READY, ...HOLD })], [.4, P({ hips: [-.1, -.5, 0], chest: [-.25, -.5, 0], aR: [-2.9, 0, -.4], fR: -.9, aL: [-1.2, 0, .4], fL: -.2, tL: -.7, sL: .4, tR: .3, sR: .3 })], [.62, P({ hips: [.25, .4, 0], chest: [.35, .45, 0], aR: [-1.2, 0, -.1], fR: -.1, aL: [.7, 0, .4], fL: -.6, tL: -.5, sL: .5, tR: .5, sR: .5, p: [0, -.05, 0] })], [1, P(READY)]] },
   slide: { dur: .72, keys: [[0, P(READY)], [.16, P({ hips: [-1.0, 0, .15], chest: [.35, 0, 0], head: .4, aL: [.9, 0, 1.1], fL: -.2, aR: [-.6, 0, -1.2], fR: -.3, tR: [-.62, 0, -.05], sR: .06, oR: -.3, tL: [-1.1, .3, .4], sL: 1.9, p: [0, -.58, .1] })], [.7, P({ hips: [-1.05, 0, .15], chest: [.4, 0, 0], head: .45, aL: [.9, 0, 1.1], fL: -.2, aR: [-.6, 0, -1.2], fR: -.3, tR: [-.58, 0, -.05], sR: .06, oR: -.3, tL: [-1.1, .3, .4], sL: 1.9, p: [0, -.6, .1] })], [1, P({ ...READY, p: [0, -.16, 0], sL: 1.1, sR: 1.1, tL: -.8, tR: -.8 })]] },
   fall: { dur: 1.15, keys: [[0, P(READY)], [.22, P({ hips: [1.15, 0, .2], chest: .1, head: -.5, aL: [-2.2, 0, .5], fL: -.5, aR: [-2.2, 0, -.5], fR: -.5, tL: [.2, 0, .15], sL: .8, tR: [.4, 0, -.1], sR: 1.1, p: [0, -.5, .15] })], [.36, P({ hips: [1.5, 0, .1], chest: -.15, head: -.45, aL: [-2.6, 0, .5], fL: -.7, aR: [-2.6, 0, -.5], fR: -.7, tL: [.12, 0, .15], sL: .25, tR: [.12, 0, -.1], sR: .6, p: [0, -.64, .2] })], [.62, P({ hips: [1.5, 0, 0], chest: -.2, head: -.45, aL: [-2.6, 0, .5], fL: -.7, aR: [-2.6, 0, -.5], fR: -.7, tL: [.1, 0, .15], sL: .1, tR: [.1, 0, -.1], sR: .3, p: [0, -.64, .2] })], [.84, P({ hips: .7, chest: .2, aL: -.9, aR: -.9, tL: -1.4, sL: 1.7, tR: -.1, sR: 1.6, p: [0, -.36, 0] })], [1, P(READY)]] },
   stumble: { dur: .8, keys: [[0, P(READY)], [.3, P({ hips: [-.4, .5, .35], chest: [.1, .5, .2], head: [.1, .5, 0], aL: [-1, 0, 1.6], fL: -.3, aR: [-.6, 0, -1.7], fR: -.3, tL: [-.7, 0, .3], sL: .4, tR: [.5, 0, -.2], sR: .8, p: [0, -.08, 0] })], [.65, P({ hips: [.3, -.3, -.25], chest: .3, aL: [.6, 0, 1.4], aR: [-1, 0, -1.4], tL: [.4, 0, .2], sL: .8, tR: [-.8, 0, -.3], sR: .6, p: [0, -.12, 0] })], [1, P(READY)]] },
-  dive: { dur: .95, keys: [[0, P(READY)], [.1, P({ hips: [.1, 0, -.35], chest: .2, aL: [-1.4, 0, .8], aR: [-1.4, 0, -.4], tL: -.9, sL: 1.3, tR: -.7, sR: 1.2, p: [0, -.2, 0] })], [.34, P({ hips: [0, 0, -1.3], chest: [0, 0, -.12], head: [0, .2, .25], aL: [-.35, 0, 2.75], fL: -.12, aR: [-.35, 0, -2.95], fR: -.12, tL: [.15, 0, .3], sL: .35, tR: [-.35, 0, -.05], sR: .75, p: [0, .1, 0] })], [.6, P({ hips: [0, 0, -1.55], chest: [0, 0, -.05], head: [0, .2, .3], aL: [-.35, 0, 2.8], fL: -.2, aR: [-.35, 0, -2.9], fR: -.2, tL: [.1, 0, .2], sL: .3, tR: [-.5, 0, 0], sR: .9, p: [0, -.62, 0] })], [.8, P({ hips: [.3, 0, -1.3], chest: .2, aL: [-.8, 0, 1.2], aR: [-.8, 0, -1.4], tL: -.8, sL: 1.2, tR: -.9, sR: 1.3, p: [0, -.55, 0] })], [1, P(READY)]] },
-  catch: { dur: .5, keys: [[0, P(READY)], [.3, P({ hips: .1, chest: .1, aL: [-1.5, -.35, .1], fL: -.5, aR: [-1.5, .35, -.1], fR: -.5, tL: -.5, sL: .7, tR: -.5, sR: .7, p: [0, -.08, 0] })], [1, P({ ...READY, aL: [-.7, -.5, .1], fL: -1.4, aR: [-.7, .5, -.1], fR: -1.4 })]] },
+  dive: { dur: .95, keys: [[0, P(READY)], [.09, P({ hips: [.1, 0, -.35], chest: .2, ...HIGH, tL: -.9, sL: 1.3, tR: -.7, sR: 1.2, p: [0, -.2, 0] })], [.24, P({ hips: [0, 0, -1.3], chest: [0, 0, -.12], head: [0, .2, .25], ...OVER, tL: [.15, 0, .3], sL: .35, tR: [-.35, 0, -.05], sR: .75, p: [0, .1, 0] })], [.6, P({ hips: [0, 0, -1.55], chest: [0, 0, -.05], head: [0, .2, .3], ...OVER, tL: [.1, 0, .2], sL: .3, tR: [-.5, 0, 0], sR: .9, p: [0, -.62, 0] })], [.8, P({ hips: [.3, 0, -1.3], chest: .2, ...HOLD, tL: -.8, sL: 1.2, tR: -.9, sR: 1.3, p: [0, -.55, 0] })], [1, P({ ...READY, ...HOLD })]] },
+  catch: { dur: .5, keys: [[0, P(READY)], [.3, P({ hips: .1, chest: .1, ...HIGH, tL: -.5, sL: .7, tR: -.5, sR: .7, p: [0, -.08, 0] })], [1, P({ ...READY, ...HOLD })]] },
   header: { dur: .62, hit: .5, keys: [[0, P(READY)], [.28, P({ hips: [-.25, 0, 0], chest: [-.35, 0, 0], head: -.35, aL: [.5, 0, 1.2], fL: -.7, aR: [.5, 0, -1.2], fR: -.7, tL: [.35, 0, .1], sL: 1.1, tR: [.1, 0, -.1], sR: .9, p: [0, .42, 0] })], [.5, P({ hips: [.3, 0, 0], chest: [.5, 0, 0], head: .35, aL: [.9, 0, .8], fL: -.6, aR: [.9, 0, -.8], fR: -.6, tL: [-.5, 0, .1], sL: .5, tR: [-.3, 0, -.1], sR: .5, p: [0, .46, 0] })], [.75, P({ ...READY, p: [0, -.12, 0] })], [1, P(READY)]] },
   poke: { dur: .5, hit: .42, keys: [[0, P(READY)], [.42, P({ hips: [-.12, -.35, .1], chest: [.3, .3, 0], aL: [.3, 0, 1.3], fL: -.4, aR: [.4, 0, -1.2], fR: -.4, tL: [-.15, 0, .15], sL: 1.0, tR: [-1.12, 0, -.05], sR: .1, oR: .2, p: [0, -.2, .12] })], [.6, P({ hips: [-.1, -.3, .1], chest: [.3, .25, 0], aL: [.3, 0, 1.2], fL: -.4, aR: [.4, 0, -1.1], fR: -.4, tL: [-.15, 0, .15], sL: 1.0, tR: [-1.05, 0, -.05], sR: .15, oR: .1, p: [0, -.2, .1] })], [1, P(READY)]] },
   wall: { dur: .75, keys: [[0, P(READY)], [.3, P({ hips: [-.2, 0, .5], chest: [.1, 0, .1], aL: [-.4, 0, 2.2], fL: -.3, aR: [.2, 0, -1.4], fR: -.4, tL: [-.7, 0, .75], sL: .15, tR: [.1, 0, -.2], sR: .9, p: [0, -.22, 0] })], [.65, P({ hips: [-.3, 0, .9], chest: [.1, 0, .1], aL: [-.4, 0, 2.2], fL: -.3, aR: [.2, 0, -1.2], fR: -.6, tL: [-.6, 0, .6], sL: .1, tR: [-.2, 0, .1], sR: 1.2, p: [0, -.5, 0] })], [1, P({ ...READY, p: [0, -.16, 0], sL: 1.1, sR: 1.1, tL: -.8, tR: -.8 })]] },
@@ -335,6 +351,6 @@ void main(){ vec4 t = texture2D(map, vUv); vec2 e = vec2(1.0 / 768.0, 1.0 / 384.
  vec3 n0 = normalize(vN), T1 = normalize(vT + 1e-5), B1 = cross(T1, n0); vec3 N = normalize(n0 + T1 * hx * 0.9 + B1 * hy * 0.9), Vw = normalize(cameraPosition - vP), H = normalize(uL + Vw); float d = dot(N, uL), v = max(dot(N, Vw), 0.0);
  vec3 amb = mix(uG, uS * 0.95, N.y * 0.5 + 0.5); vec3 c = lin(t.rgb) * (amb * 0.62 + uLit * 0.98 * smoothstep(-0.12, 0.95, d)); float ao = mix(0.5, 1.0, smoothstep(-0.95, -0.1, n0.y)); c *= ao;
  c += uLit * (0.55 * pow(max(dot(N, H), 0.0), 60.0) + 0.10 * pow(max(dot(N, H), 0.0), 9.0)) * step(0.0, d + 0.1); c += uS * 0.30 * pow(1.0 - v, 3.5); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}` })), o = new T.Mesh(new T.SphereGeometry(BALLR + .005, 24, 16), new T.MeshBasicMaterial({ color: '#0d0f18', side: T.BackSide }));
-  m.position.y = o.position.y = BALLR - .2; m.material.map = null; g2.add(m, o); g2.ball = m; return g2;
+  m.position.y = o.position.y = BALLR - .2; g2.hold = v => { g2.position.copy(v); g2.position.y += (.2 - BALLR) * g2.scale.y; }; m.material.map = null; g2.add(m, o); g2.ball = m; return g2;
 };
 })();
