@@ -62,8 +62,9 @@ void main(){ vec2 a = vP.xz / vec2(${FX},${FZ}); float o = smoothstep(0.985, 1.0
 #include <colorspace_fragment>
 }` });
   const floor = add(new T.Mesh(new T.PlaneGeometry(64, 76), flMat)); floor.rotation.x = -Math.PI / 2; floor.renderOrder = -7;
-  // 가운데 문양: 동네 지도 핀 모양 엠블럼
-  const ec = cv(256, 256), ex = ec.getContext('2d'); ex.translate(128, 128); ex.strokeStyle = ex.fillStyle = '#fff'; ex.lineWidth = 9; ex.beginPath(); ex.arc(0, 0, 112, 0, 7); ex.stroke(); ex.lineWidth = 4; ex.beginPath(); ex.arc(0, 0, 98, 0, 7); ex.stroke(); ex.textAlign = 'center'; ex.font = '900 104px Paperlogy'; ex.fillText('5', 0, 26); ex.font = '900 30px Paperlogy'; ex.fillText('우리동네', 0, -52); ex.fillText('파이브', 0, 66); const em = add(new T.Mesh(new T.PlaneGeometry(4.7, 4.7), basic({ map: tex(ec), transparent: true, opacity: .3, depthWrite: false, fog: false }))); em.rotation.x = -Math.PI / 2; em.position.y = .006; em.renderOrder = -6;
+  // 킥오프 자리: 바닥에 칠한 게임 로고
+  const lm = basic({ transparent: true, opacity: 0, depthWrite: false, fog: false }), em = add(new T.Mesh(new T.PlaneGeometry(5.3, 5.3 * 601 / 1080), lm)); em.rotation.x = -Math.PI / 2; em.position.y = .006; em.renderOrder = -6;
+  const lg = getImg('../logo').then(im => { if (dead || !im) return; const c = cv(1024, 570); c.getContext('2d').drawImage(im, 0, 0, 1024, 570); const t = tex(c); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 8; lm.map = t; lm.opacity = .93; lm.needsUpdate = true; }); g.ready = Promise.all([g.ready, lg]);
   // ---- 광고판 (흐르는 전광판) ----
   const ad = cv(2048, 64), ax = ad.getContext('2d'); const ag = ax.createLinearGradient(0, 0, 0, 64); ag.addColorStop(0, V.board[1]); ag.addColorStop(1, FB.mixHex(V.board[1], '#000000', .38)); ax.fillStyle = ag; ax.fillRect(0, 0, 2048, 64); ax.font = '900 46px Paperlogy'; ax.textBaseline = 'middle'; const words = ['우리동네 파이브', '같이 뛰자, 끝까지', (teams && teams[0]) || '우리동네 파이브', '파이브 분식', (teams && teams[1]) || '도전자', '동네에서 세계로']; let wx = 20; for (let i = 0; wx < 2000; i++) { ax.fillStyle = i % 3 === 1 ? '#ffd54a' : V.board[0]; const w = words[i % 6]; ax.fillText(w, wx, 35); wx += ax.measureText(w).width + 34; ax.fillStyle = 'rgba(255,255,255,.55)'; ax.beginPath(); ax.arc(wx + 14, 32, 9, 0, 7); ax.fill(); wx += 62; }
   const adT = tex(ad, [1, 1]); anim.push(t => { adT.offset.x = t * .02; });

@@ -105,6 +105,14 @@ const A = FB.act = {
   ult() { const M = G && G.M; if (!M || G.busy) return; if (!M.canUlt()) { S.play('deny'); U.toast(M.gauge < 100 ? '게이지를 모으는 중이에요' : M.ultWhy().why || '지금은 쓸 수 없어요'); return 1; } if (M.choice) { U.choiceEnd(''); V.showPaths(null); V.setMode('follow'); } M.ult(); },
   save() { U.eagle(false); if (G) G.M.doSave(); }, cskip() { if (G && G.cine) G.cine.skip(); else if (RL) RL.next(); }, retry() { play(FB.after.i); }, resok() { U.clearFx(); const { win, i, first } = FB.after, m = FB.MATCHES[i]; if (!first && win) return go('tour'); story(m[win ? 'win' : 'lose'], i, () => { if (first && i === FB.LAST) { U.confetti(120); go('lobby'); return U.sheet(`<h2>세계 챔피언!</h2><p>${FB.esc(save.region)}의 골목 풋살장에서 다섯 친구가 시작한 ${FB.esc(save.team)}, 24경기 끝에 세계 정상에 섰습니다. 모든 별을 모아 완벽한 전설을 남겨 보세요.</p><div class="go"><button class="btn" data-a="close">좋았어</button></div>`); } go('lobby'); }); }
 };
+// 안드로이드 앱: 뒤로 가기 버튼(더 갈 곳이 없으면 'exit')과 화면 가장자리·키보드 높이
+FB.back = () => {
+  if ($('.hpop')) { A.unhelp(); return ''; } if (RL) { RL.stop(); return ''; }
+  if (G) { if (G.paused) A.close(); else if (G.cine) G.cine.skip(); else A.pause(); return ''; }
+  if (!save.seen.open) return 'exit'; if ($('.sheet', over)) { S.play('back'); A.close(); return ''; }
+  if (/^(tour|squad|shop)$/.test(U.name)) { S.play('back'); go('lobby'); return ''; } return 'exit';
+};
+FB.insets = (t, b, k) => { const r = document.documentElement.style; r.setProperty('--st', `max(env(safe-area-inset-top,0px),${t}px)`); r.setProperty('--sb', `max(env(safe-area-inset-bottom,0px),${b}px)`); r.setProperty('--kb', k + 'px'); const a = document.activeElement; if (k && a && a.tagName === 'INPUT') setTimeout(() => a.scrollIntoView({ block: 'center' }), 60); };
 // 선수 애니메이션 재생
 let RL = null;
 function reel(k) {
@@ -169,6 +177,6 @@ function loop(ts) { requestAnimationFrame(loop); if (FB.manual) return; const dt
 (async () => {
   V = FB.view = FB.createView(gl); fit(); Lb = FB.lobby = FB.createLobby(V); addEventListener('resize', fit); vol(); $('#bar').style.width = '88%'; const v0 = FB.TOURS[FB.MATCHES[Math.min(save.next, FB.LAST)].tour].venue, bg = FB.loadBg(v0); await FB.loadPlayers(); try { await Promise.race([Promise.all([600, 800, 900].map(w => document.fonts.load(w + ' 40px Paperlogy', '우리동네1'))), new Promise(r => setTimeout(r, 3000))]); } catch (e) { /* 기본 글꼴로 진행 */ }
   $('#bar').style.width = '96%'; await Promise.race([bg, new Promise(r => setTimeout(r, 5000))]); await new Promise(r => setTimeout(r, 30)); Lb.show('title'); U.title(); FB.tick(.016); $('#bar').style.width = '100%'; requestAnimationFrame(loop); const b = $('#boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 420); document.body.dataset.ready = 1;
-  if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && /^http/.test(location.protocol) && !/WooriFive/.test(navigator.userAgent)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 })();

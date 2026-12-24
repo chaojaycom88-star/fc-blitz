@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">우리동네 파이브</string>
+  <color name="boot">#1c4dff</color>
+  <style name="Game" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/boot</item>
+    <item name="android:colorPrimary">#0b2a8c</item>
+    <item name="android:colorAccent">#1c4dff</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+  </style>
+</resources>
