@@ -14,13 +14,13 @@ FB.SQUAD = {
     lines: ['마무리는 내 왼발에 맡겨!', '오늘도 골망 한번 찢어 볼까?', '패스만 줘. 나머지는 내가 할게.']
   },
   HY: {
-    name: '조찬영', num: 11, pos: '아라', role: '스피드 윙어', color: '#f5b800', dark: '#6b4300', aura: '#ffe14a', hair: '#23262f', hairL: '#4b515f', style: 'messy', goggles: true, skin: '#f1ccab',
+    name: '이기범', num: 11, pos: '아라', role: '스피드 윙어', color: '#f5b800', dark: '#6b4300', aura: '#ffe14a', hair: '#23262f', hairL: '#4b515f', style: 'messy', goggles: true, skin: '#f1ccab',
     base: [66, 82, 64, 56, 74], ult: 'phantom', skill: '라이트닝 팬텀 돌파', skillTip: '몇 초 동안 번개처럼 질주. 부딪힌 수비수는 나가떨어진다.',
     bio: '182cm · 오른발잡이 · 날렵한 체형', goal: '번개보다 빠르게!', def: '내 스피드에선 못 도망쳐!',
     lines: ['누구도 나를 못 따라와!', '몸은 다 풀렸어. 언제 시작해?', '측면은 내 전용 도로야.']
   },
   KIRA: {
-    name: '이기범', num: 10, pos: '아라', role: '빌드업 윙어', color: '#22a7f0', dark: '#0a2f6b', aura: '#59d0ff', hair: '#c3c8d2', hairL: '#f6f8fc', style: 'fluffy', skin: '#f3dcc6',
+    name: '조찬영', num: 10, pos: '아라', role: '빌드업 윙어', color: '#22a7f0', dark: '#0a2f6b', aura: '#59d0ff', hair: '#c3c8d2', hairL: '#f6f8fc', style: 'fluffy', skin: '#f3dcc6',
     base: [66, 72, 80, 56, 76], ult: 'chrono', skill: '크로노 빌드업', skillTip: '시간의 흐름을 늦춰 상대 전원이 느려진다.',
     bio: '177cm · 균형 잡힌 민첩 체형 · 패스 마스터', goal: '전부 계산대로야.', def: '그 패스, 읽었어.',
     lines: ['세 수 앞까지 다 보여.', '리듬만 맞추면 이길 수 있어.', '빈 공간은 내가 만들게.']
