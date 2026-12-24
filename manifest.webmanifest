@@ -9,5 +9,5 @@
   "orientation": "portrait",
   "background_color": "#1c4dff",
   "theme_color": "#0b2a8c",
-  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }, { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }]
 }

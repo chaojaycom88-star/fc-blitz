@@ -1,5 +1,7 @@
 # 우리동네 파이브
 
+<img src="art/logo.webp" width="420" alt="우리동네 파이브 로고">
+
 세로 화면 3D 애니메이션 풋살 게임. 설치나 빌드 없이 `index.html`을 웹 서버로 열면 바로 실행됩니다.
 
 - `js/match.js` 경기 엔진(물리, AI, 선택지) · `js/view.js` 3D 화면과 카메라 · `js/cine.js` 필살기 컷신 · `js/reel.js` 선수 애니메이션
