@@ -14,7 +14,7 @@ FB.createMatch = cfg => {
     input: { x: 0, z: 0, press: false }, choice: null, sinceChoice: 0, saveQ: null, swT: -9, poss: [0, 0], freeze: 0,
     st: { shots: [0, 0], tricks: 0, steals: 0, ults: 0, ultgoals: 0, perfects: 0, passes: 0, saves: 0, by: {} }, ev: [], on: () => {}
   };
-  const diff = cfg.idx / FB.LAST, PL = { us: FB.planOf(cfg.plan), op: FB.planOf(cfg.opp.plan) };
+  const diff = Math.min(1, cfg.idx / 23), PL = { us: FB.planOf(cfg.plan), op: FB.planOf(cfg.opp.plan) };
   M.plan = PL; M.brk = { us: -9, op: -9 }; // brk: 볼을 뺏은 뒤 3초 동안의 역습
   // adv: s가 수비할 때의 상성 + 운영별 기본 보정
   const FM = s => (s === 'us' ? cfg.tactic : cfg.opp.tactic || 'diamond'), edge = s => { const o = s === 'us' ? 'op' : 'us'; return FB.edge(PL[s], FM(s), PL[o], FM(o)); }, adv = s => { const o = s === 'us' ? 'op' : 'us'; return edge(s) + FB.LEVEL.line[PL[s].line] + FB.LEVEL.atk[PL[o].atk]; }, tired = s => (M.half > 1 && PL[s].line === 'high' ? .955 : M.half > 1 && PL[s].mark === 'zone' ? 1.015 : 1);
@@ -632,7 +632,7 @@ FB.createMatch = cfg => {
   function halfEnd() {
     M.choice = null;
     if (M.half === 1) { setPhase('half'); emit('half', {}); }
-    else if (M.score[0] === M.score[1]) { M.golden = true; setPhase('half'); emit('golden', {}); }
+    else if (M.score[0] === M.score[1] && !cfg.draw) { M.golden = true; setPhase('half'); emit('golden', {}); }
     else finish();
   }
   M.nextHalf = () => { if (!M.golden) { M.half = 2; M.clock = cfg.half; } M.kickoff(M.golden ? 'us' : 'op'); };

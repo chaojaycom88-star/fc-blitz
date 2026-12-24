@@ -6,7 +6,7 @@
 
 - `js/match.js` 경기 엔진(물리, AI, 선택지) · `js/view.js` 3D 화면과 카메라 · `js/cine.js` 필살기 컷신 · `js/reel.js` 선수 애니메이션
 - `js/player.js`, `js/body-data.js`, `js/mocap.js` 캐릭터 모델과 동작 · `js/stadium.js` 경기장 4곳
-- `js/ui.js`, `js/lobby.js`, `js/main.js` 메뉴, 로비, 진행과 조작 · `js/story.js`, `js/season.js`, `js/data.js` 24경기 일정, 대사, 수치
+- `js/ui.js`, `js/lobby.js`, `js/main.js` 메뉴, 로비, 진행과 조작 · `js/story.js`, `js/season.js`, `js/data.js` 경기 일정, 대사, 수치 · `js/worldcup.js` 풋살 월드컵(아시아 예선 리그, 본선, 국기, 국가대표 유니폼)
 - `js/kits.js` 유니폼 디자인 · `js/hair.js` 머리 모양 · `art/bg/` 경기장 배경(Blender로 직접 제작)
 - `classic/` 이전 버전
 

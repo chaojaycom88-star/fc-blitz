@@ -26,7 +26,7 @@ function setRibbon(m, pts) {
 const ringTex = () => { const c = cv(128, 128), x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 9; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.stroke(); x.globalAlpha = .35; x.lineWidth = 16; x.beginPath(); x.arc(64, 64, 42, 0, 7); x.stroke(); return new T.CanvasTexture(c); };
 
 // 우리 선수의 겉모습. 골레이로는 같은 디자인을 어둡게 입는다
-FB.usLook = (slot, id) => { const K = FB.KITS[id || FB.save.kit], gk = slot === 'JAY'; return { ...FB.LOOK[slot], body: slot, ...FB.kitLook(K), label: FB.nameOf(slot), ...(gk ? { base: K.kit, kit: FB.mixHex(K.kit, '#000000', .45), dim: .45 } : {}) }; };
+FB.usLook = (slot, id) => { const K = id ? FB.KITS[id] : FB.nat ? FB.NATKIT : FB.KITS[FB.save.kit], gk = slot === 'JAY'; return { ...FB.LOOK[slot], body: slot, ...FB.kitLook(K), label: FB.nameOf(slot), ...(gk ? { base: K.kit, kit: FB.mixHex(K.kit, '#000000', .45), dim: .45 } : {}) }; };
 FB.createView = canvas => {
   const r = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' }); r.outputColorSpace = T.SRGBColorSpace; r.autoClear = true;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(54, .46, .1, 260), ps = FB.makeParticles(), rt = ringTex(); scene.add(ps.pts);

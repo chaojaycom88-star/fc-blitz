@@ -124,7 +124,7 @@ const NAVY = '#1e2850', GOLD = '#d9a648', mixHex = (a, b, t) => '#' + new T.Colo
 FB.mixHex = mixHex;
 const lum = h => [1, 3, 5].reduce((s, i, k) => s + parseInt(h.slice(i, i + 2), 16) / 255 * [.3, .59, .11][k], 0);
 FB.playerTex = o => {
-  const Z = o.hi ? 2 : 1, key = JSON.stringify([o.body, o.kit, o.trim, o.dye, o.num, o.label, o.eye, o.tan, Z, o.pat, o.alt, o.pants, o.sock, o.ink, o.dim, o.base]); if (texCache[key]) return texCache[key];
+  const Z = o.hi ? 2 : 1, key = JSON.stringify([o.body, o.kit, o.trim, o.dye, o.num, o.label, o.eye, o.tan, Z, o.pat, o.alt, o.pants, o.sock, o.ink, o.dim, o.base, o.pat === 'nation' && FB.save.country]); if (texCache[key]) return texCache[key];
   const c = cv(1024 * Z, 1024 * Z), x = c.getContext('2d'); x.scale(Z, Z); x.drawImage(skinImg, 0, 0, 1024, 512);
   const tint = (X, Y, w, h, col, op = 'multiply') => { const t = cv(w * Z, h * Z), q = t.getContext('2d'); q.drawImage(c, X * Z, Y * Z, w * Z, h * Z, 0, 0, w * Z, h * Z); q.globalCompositeOperation = op; q.fillStyle = col; q.fillRect(0, 0, w * Z, h * Z); q.globalCompositeOperation = 'destination-in'; q.drawImage(c, X * Z, Y * Z, w * Z, h * Z, 0, 0, w * Z, h * Z); x.clearRect(X, Y, w, h); x.drawImage(t, X, Y, w, h); };
   const hair = o.dye; FB.hairTex(x, 768, 256, hair); drawEyes(x, c, Z, o.eye || '#7a5230', mixHex(hair, '#140a18', hair === '#e4e8f2' ? .5 : .55)); if (o.tan) { tint(0, 0, 512, 512, o.tan); tint(512, 256, 256, 256, o.tan); }

@@ -7,14 +7,14 @@ FB.createLobby = V => {
   const drop = p => V.dropPlayer(p);
   let ball = null;
   Lb.show = (kind, o = {}) => { // kind: title | lobby | squad | shop
-    const ven = o.venue || FB.TOURS[FB.MATCHES[Math.min(FB.save.next, FB.LAST)].tour].venue;
+    const ven = o.venue || FB.venueOf(Math.min(FB.save.next, FB.LAST));
     if (!Lb.on || venue !== ven || kind === 'title' || Lb.kind === 'title') { V.clear(); heroes = []; if (ball) V.scene.remove(ball); venue = ven; V.stadium = FB.buildStadium(ven, [FB.save.team, '우리동네 파이브']); V.scene.add(V.stadium); V.stadium.apply(V.scene); ball = FB.makeBall(FB.BALLS[FB.save.ball]); ball.scale.setScalar(.85); V.scene.add(ball); Lb.on = true; Lb.slot = null; }
     Lb.kind = kind; Lb.opt = o; t = 0; V.custom = frame;
     if (kind === 'title') { heroes = ['BY', 'HY', 'KIRA', 'JW', 'JAY'].map(s => mk(s, o)); const X = [[0, 0], [-.74, -.75], [.76, -.7], [-1.2, -2.1], [1.22, -2.0]]; heroes.forEach((p, i) => { p.px = X[i][0]; p.pz = X[i][1]; p.ph0 = R() * 6; }); ball.position.set(.34, .2, .5); cam = [1.4, .5, 4.4, 0, 1.2, 0, 50]; want = [0, .62, 4.5, 0, 1.52, 0, 54]; }
     else if (kind === 'vn') { heroes.forEach(drop); heroes = []; Lb.key = ''; ball.position.y = -9; want = [-5, 1.6, 8, 2, 2.2, -8, 50]; }
     else { Lb.hero(o.slot || Lb.slot || FB.save.captain, o); want = kind === 'lobby' ? [0, 1.0, 4.7, 0, .72, 0, 42] : kind === 'squad' ? [0, 1.05, 5, 0, .86, 0, 42] : [0, 1.05, 5.7, 0, .16, 0, 42]; if (!cam[6]) cam = want.slice(); }
   };
-  Lb.hero = (slot, o) => { const key = slot + (o && o.kit || FB.save.kit) + FB.nameOf(slot); if (Lb.key !== key || !heroes.length || heroes.length > 1) { heroes.forEach(drop); heroes = [mk(slot, o)]; heroes[0].px = heroes[0].pz = 0; heroes[0].ph0 = 0; Lb.key = key; } if (Lb.slot !== slot) { Lb.spin = -1.2; act = null; } Lb.slot = slot; };
+  Lb.hero = (slot, o) => { const key = slot + (o && o.kit || (FB.nat ? 'nat' : FB.save.kit)) + FB.nameOf(slot); if (Lb.key !== key || !heroes.length || heroes.length > 1) { heroes.forEach(drop); heroes = [mk(slot, o)]; heroes[0].px = heroes[0].pz = 0; heroes[0].ph0 = 0; Lb.key = key; } if (Lb.slot !== slot) { Lb.spin = -1.2; act = null; } Lb.slot = slot; };
   Lb.react = name => { act = name || ['fist', 'mars', 'elas', 'step', 'super'][R() * 5 | 0]; at = 0; Lb.spin = 0; const p = heroes[0]; if (p) p.face({ 3: act === 'fist' ? 1 : 0, 2: act === 'fist' ? 0 : .7, 23: act === 'fist' ? .4 : 0 }); };
   Lb.ball = id => { V.scene.remove(ball); ball = FB.makeBall(FB.BALLS[id || FB.save.ball]); V.scene.add(ball); ball.position.set(.38, .2, .3); };
   Lb.stop = () => { Lb.on = false; V.custom = null; heroes = []; Lb.key = ''; Lb.kind = ''; if (ball) { V.scene.remove(ball); ball = null; } venue = ''; cam = [0, 1, 5, 0, 1, 0, 0]; };

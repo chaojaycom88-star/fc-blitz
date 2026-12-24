@@ -17,6 +17,12 @@ const PAT = FB.PATTERNS = {
   chev(x, c) { for (let i = 0; i < 4; i++) { const y = 11 + i * 7; poly(x, [[-36, y - 14], [0, y + 6], [36, y - 14], [36, y - 10.4], [0, y + 9.6], [-36, y - 10.4]], i % 2 ? c.trim : c.alt); } },
   check(x, c) { x.fillStyle = c.alt; for (let i = -5; i < 5; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) x.fillRect(i * 7.2, j * 7.2 - 2, 7.2, 7.2); },
   fade(x, c) { vgrad(x, [[0, c.kit], [.35, c.kit], [1, c.alt]]); for (let r = 0; r < 9; r++) for (let i = -9; i <= 9; i++) { x.fillStyle = c.trim; x.globalAlpha = .5; x.beginPath(); x.arc(i * 4 + (r % 2) * 2, 52 - r * 3.4, 1.35 * (1 - r / 9), 0, 7); x.fill(); } x.globalAlpha = 1; },
+  nation(x, c, bk) { // 국가대표: 붉은 바탕에 같은 색조의 호랑이 줄무늬, 가슴에 국기
+    vgrad(x, [[0, mix(c.kit, '#ffffff', .1)], [.55, c.kit], [1, mix(c.kit, '#000000', .3)]]);
+    for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const y = 3 + i * 6.4, l = [15, 21, 17, 23, 16, 20, 14, 18][i]; x.beginPath(); x.moveTo(s * 36, y - 3); x.bezierCurveTo(s * 27, y - 2.6, s * (36 - l * .7), y + 1.4, s * (36 - l), y + 5.6); x.bezierCurveTo(s * (37 - l * .7), y + 3.4, s * 29, y + .8, s * 36, y + 1.6); x.closePath(); x.fillStyle = mix(c.kit, '#000000', i % 2 ? .34 : .26); x.fill(); }
+    for (const s of [-1, 1]) { poly(x, [[s * 14, -2], [s * 17.4, -2], [s * 19.6, 56], [s * 17.6, 56]], '#ffffff'); poly(x, [[s * 17.4, -2], [s * 19.4, -2], [s * 21.2, 56], [s * 19.6, 56]], c.alt); }
+    if (!bk && FB.paintFlag) { x.save(); x.translate(8.2, 9.6); x.fillStyle = '#ffffff'; x.fillRect(-.35, -.35, 6.7, 4.7); FB.paintFlag(x, FB.save.country, 6, 4); x.restore(); }
+  },
   // ---- 상점 전용 ----
   volt(x, c) { // 네온 그라데이션 + 그물 점 + 번개
     vgrad(x, [[0, '#f2ff4a'], [.5, '#c9f000'], [1, '#5fd400']]); x.fillStyle = 'rgba(20,28,8,.85)'; for (let r = 0; r < 12; r++) for (let i = -10; i <= 10; i++) { x.beginPath(); x.arc(i * 3.6 + (r % 2) * 1.8, 54 - r * 3, 1.5 * (1 - r / 12), 0, 7); x.fill(); }

@@ -26,7 +26,7 @@
 </div>
 <script>
 (() => {
-  const F = ['vendor/three.min.js', 'js/data.js', 'js/story.js', 'js/season.js', 'js/audio.js', 'js/mocap.js', 'js/body-data.js', 'js/hair.js', 'js/kits.js', 'js/player.js', 'js/match.js', 'js/stadium.js', 'js/view.js', 'js/cine.js', 'js/reel.js', 'js/lobby.js', 'js/ui.js', 'js/main.js'], bar = document.getElementById('bar'); let n = 0;
+  const F = ['vendor/three.min.js', 'js/data.js', 'js/story.js', 'js/season.js', 'js/worldcup.js', 'js/audio.js', 'js/mocap.js', 'js/body-data.js', 'js/hair.js', 'js/kits.js', 'js/player.js', 'js/match.js', 'js/stadium.js', 'js/view.js', 'js/cine.js', 'js/reel.js', 'js/lobby.js', 'js/ui.js', 'js/main.js'], bar = document.getElementById('bar'); let n = 0;
   F.forEach(f => { const s = document.createElement('script'); s.src = f; s.async = false; s.onload = () => { bar.style.width = ++n / F.length * 80 + '%'; }; s.onerror = () => { document.querySelector('#boot b').textContent = '불러오지 못했어요. 새로고침해 주세요.'; }; document.body.appendChild(s); });
 })();
 </script>

@@ -245,7 +245,7 @@ const main = k => ({ BY: 0, HY: 1, KIRA: 2, JW: 3, JAY: 3 }[k]);
 FB.teamOvr = () => Math.round(FB.SLOTS.reduce((s, k) => s + FB.ovr(k), 0) / 5);
 FB.trainCost = (k, i) => 80 + FB.save.lv[k][i] * 60;
 FB.MAXLV = 10;
-FB.oppOvr = i => Math.round(60 + i * 28 / 23);
+FB.oppOvr = i => FB.MATCHES[i].ovr || Math.round(60 + i * 28 / 23);
 FB.level = () => { let lv = 1, x = FB.save.xp, need = 100; while (x >= need) { x -= need; lv++; need = 100 + (lv - 1) * 50; } return { lv, x, need }; };
 FB.totalStars = () => Object.values(FB.save.stars).reduce((s, a) => s + a.filter(Boolean).length, 0);
 
