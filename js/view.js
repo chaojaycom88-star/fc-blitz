@@ -45,6 +45,8 @@ FB.createView = canvas => {
   V.ghost = (pl, c, life = .32, a = .9) => { const m = ghosts[gi++ % ghosts.length], u = m.material.uniforms; m.geometry = pl.mesh.geometry; pl.root.updateMatrixWorld(); m.matrix.copy(pl.root.matrixWorld); m.matrixWorldNeedsUpdate = true; pl.U.uB.value.forEach((b, i) => u.uB.value[i].copy(b)); u.c.value.set(c); m.life = m.L = life; m.a0 = a; m.visible = true; };
   V.clear = () => { V.players.forEach(p => { scene.remove(p.root, p.sh); p.sh.material.dispose(); p.dispose(); }); V.players = []; if (V.stadium) { scene.remove(V.stadium); V.stadium.dispose(); V.stadium = null; } if (ball) { scene.remove(ball); ball = null; } V.M = null; V.rec = []; V.replay = null; [ctrlRing, passRing, foeRing, arrow, reticle, bshadow, ...paths, ...rings, ...ghosts].forEach(m => { m.visible = false; m.life = 0; }); th.length = 0; };
   V.addPlayer = o => { const p = FB.makePlayer(o); p.sh = new T.Mesh(p.mesh.geometry, shadowMat(p)); p.sh.frustumCulled = false; p.sh.renderOrder = 1; p.root.add(p.sh); scene.add(p.root); V.players.push(p); return p; };
+  V.dropPlayer = p => { scene.remove(p.root); p.sh.material.dispose(); p.dispose(); const i = V.players.indexOf(p); if (i >= 0) V.players.splice(i, 1); };
+  V.tickGhosts = dt => ghosts.forEach(m => { if (m.life > 0) { m.life -= dt; m.material.uniforms.a.value = Math.max(0, m.life / m.L) * m.a0; m.visible = m.life > 0; } });
   V.look = (side, slot, kits) => { const K = kits[side], base = FB.LOOK[slot]; if (side === 'us') return { body: slot, ...base, kit: slot === 'JAY' ? FB.mixHex(K.kit, '#000000', .45) : K.kit, trim: K.trim, label: FB.nameOf(slot) }; const h = K.hairs[FB.SLOTS.indexOf(slot)], body = slot === 'JAY' ? 'JAY' : K.bodies[FB.SLOTS.indexOf(slot)]; return { body, num: K.nums[FB.SLOTS.indexOf(slot)], dye: h, eye: '#6a4a3a', kit: slot === 'JAY' ? FB.mixHex(K.kit, K.kit > '#888888' ? '#000000' : '#ffffff', .4) : K.kit, trim: K.trim, label: K.names[slot] || '', shoe: '#30323c' }; };
   V.load = (venue, M, kits) => {
     V.clear(); V.stadium = FB.buildStadium(venue, [kits.us.name, kits.op.name]); scene.add(V.stadium); V.stadium.apply(scene); V.M = M; V.mode = 'intro'; V.t0 = 0;
@@ -97,7 +99,7 @@ FB.createView = canvas => {
   V.FXC = FXC;
   function fx(dt) {
     const M = V.M, b = M.ball; rings.forEach(m => { if (m.life > 0) { m.life -= dt; const u = 1 - m.life / m.L; m.scale.setScalar(m.size * (.2 + .8 * Math.sqrt(u))); m.material.opacity = 1 - u; m.visible = m.life > 0; } });
-    ghosts.forEach(m => { if (m.life > 0) { m.life -= dt; m.material.uniforms.a.value = Math.max(0, m.life / m.L) * m.a0; m.visible = m.life > 0; } });
+    V.tickGhosts(dt);
     paths.forEach(m => { if (m.visible) { const u = m.material.uniforms; u.t.value += V.real; u.a.value += (m.want - u.a.value) * Math.min(1, V.real * 9); } });
     for (const p of M.P) {
       const pl = p.v; p.gt = (p.gt || 0) - dt; const c = p.phantom > 0 ? '#ffe14a' : p.trick ? (p.side === 'us' ? FB.SQUAD[p.slot].aura : '#ff6a6a') : p.burst > 0 && p.spd > 5 ? '#ffffff' : null;

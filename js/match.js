@@ -181,16 +181,31 @@ FB.createMatch = cfg => {
   }
 
   // ---- 필살기 ----
-  M.canUlt = () => M.gauge >= 100 && M.ctrl && M.phase === 'play' && able(M.ctrl) && !b.dead && !b.shot && (b.owner !== null || M.ctrl.slot === 'KIRA' || M.ctrl.slot === 'JW');
-  M.ult = () => { if (!M.canUlt()) return false; const p = M.ctrl; M.gauge = 0; M.st.ults++; M.choice = null; M.sinceChoice = -.6; p.ultRun = true; emit('ult', { p, kind: FB.SQUAD[p.slot].ult, go: () => fireUlt(p, FB.SQUAD[p.slot].ult) }); return true; };
-  function dash(p) { const c = b.owner; if (!c || c.side === p.side) return; const d = dist(p, c) || 1; p.x = c.x + (p.x - c.x) / d * .8; p.z = c.z + (p.z - c.z) / d * .8; steal(p, c, '탈취!!'); knock(c, p); }
+  // 공격 기술은 볼을 가진 선수만, 수비 기술(아크틱 월)은 상대가 볼을 가졌을 때만, 이글 아이는 상대 슛 순간(doSave)에만 나간다
+  M.attacking = () => (b.owner ? b.owner.side === 'us' : !(b.pass && b.pass.from.side === 'op'));
+  M.ultWhy = () => { // 지금 쓸 수 있으면 { p }, 아니면 { p(버튼에 보일 선수), why(이유) }
+    const o = b.owner, wall = M.find('us', 'JW');
+    if (M.attacking()) {
+      const p = o || M.ctrl, d = p ? hyp(p.x, goalZ(p) - p.z) : 99; if (!p) return { why: '지금은 쓸 수 없어요' };
+      if (p.slot === 'JW') return { p, why: `${FB.SQUAD.JW.skill}은 상대가 볼을 잡았을 때 써요` }; if (p.gk) return { p, why: `${FB.SQUAD.JAY.skill}는 상대 슛 순간에 써요` };
+      if (o !== p || !able(p) || p.ultRun) return { p, why: '볼을 잡은 뒤에 쓸 수 있어요' }; if (p.slot === 'BY' && d > 20) return { p, why: '상대 골대에 더 가까이 가야 해요' }; return { p };
+    }
+    if (!able(wall) || wall.ultRun || o && o.gk) return { p: wall, why: '지금은 쓸 수 없어요' }; if (dist(wall, b) > 12) return { p: wall, why: `${M.nm(wall)}${FB.josa(M.nm(wall), '가')} 볼에서 너무 멀어요` }; return { p: wall };
+  };
+  M.canUlt = () => { if (M.gauge < 100 || M.phase !== 'play' || b.dead || b.shot || b.owner && b.owner.ultRun) return null; const u = M.ultWhy(); return u.why ? null : u.p; };
+  M.ult = () => { const p = M.canUlt(); if (!p) return false; M.ctrl = p; M.gauge = 0; M.st.ults++; M.choice = null; M.sinceChoice = -.6; p.wind = p.after = p.duel = p.keep = null; p.ultRun = true; emit('ult', { p, kind: FB.SQUAD[p.slot].ult, go: () => fireUlt(p, FB.SQUAD[p.slot].ult) }); return true; };
+  let autoT = 1; // 자동 모드: 기술마다 제값을 하는 순간에만 쓴다
+  function autoUlt(dt) {
+    if (!cfg.auto || M.gauge < 100 || (autoT -= dt) > 0) return; autoT = .2; const p = M.canUlt(); if (!p) return;
+    const d = hyp(p.x, goalZ(p) - p.z), f = near(out('op'), p, able), df = f ? dist(f, p) : 9, o = b.owner;
+    const good = { BY: d < 13 && Math.abs(p.x) < d, HY: df < 3.4 && d > 5, KIRA: d > 8 && d < 26, JW: o && o.z > 2 && dist(p, o) < 9 }[p.slot]; if (good && R() < (p.slot === 'JW' && o.z > 9 ? .7 : .3)) M.ult();
+  }
   function fireUlt(p, kind) {
     p.ultRun = false; const own = b.owner === p; emit('ultgo', { p, kind });
-    if (kind === 'meteor') { if (own) shoot(p, { super: true, perfect: true }); else dash(p); }
-    if (kind === 'phantom') { if (!own) dash(p); p.phantom = 3.6; p.burst = 3.6; p.safe = 3.6; }
-    if (kind === 'chrono') { M.chrono = 5; if (!own && b.owner && b.owner.side !== p.side && dist(p, b.owner) < 3) dash(p); }
+    if (kind === 'meteor' && own) shoot(p, { super: true, perfect: true });
+    if (kind === 'phantom') { p.phantom = 3.6; p.burst = 3.6; p.safe = 3.6; }
+    if (kind === 'chrono') M.chrono = 5;
     if (kind === 'arctic') { for (const f of team(other(p.side))) if (dist(f, p) < 10 && !f.gk) { f.frozen = 3; f.vx = f.vz = 0; f.act = null; } const c = b.owner; if (!own && !(c && c.side === p.side)) { if (c) release(c); p.x = clamp(b.x + .5, -W + .5, W - .5); p.z = clamp(b.z + .3, -L + .8, L - .8); give(p); M.st.steals++; } }
-    if (kind === 'eagle') { const q = out(p.side).sort((x, y) => (y.z - x.z) * p.dir)[0]; if (own) { pass(p, q, { lob: true, safe: true }); q.boost = 5; } else gauge(60); }
   }
 
   // ---- 선택 모드: 확률과 실행 ----
@@ -341,8 +356,7 @@ FB.createMatch = cfg => {
     if (!(us && cfg.mode === 'choice' && !cfg.auto) && (p.think -= dt) <= 0) {
       p.think = us ? .2 : .34 - diff * .14;
       const sk = us ? .34 : .28 + diff * .4;
-      if (!us && p.named && p.named.ult && M.opG >= 100 && dg < (p.named.ult === 'meteor' ? 14 : 20)) { M.opG = 0; emit('opult', { p, go: () => { if (b.owner !== p) return; if (p.named.ult === 'phantom') { p.phantom = 2.4; p.burst = 2.4; p.safe = 2.4; } else { shoot(p, { power: .85, perfect: true, boost: true, op: true, quick: true }); } } }); return [0, 0]; }
-      if (us && cfg.auto && M.gauge >= 100 && (dg < 14 || p.slot !== 'BY') && R() < .3 && M.ctrl === p && M.ult()) return [0, 0];
+      if (!us && p.named && p.named.ult && M.opG >= 100 && dg < (p.named.ult === 'meteor' ? 14 : 20)) { M.opG = 0; emit('opult', { p, go: () => { if (b.owner !== p) return; if (p.named.ult === 'phantom') { p.phantom = 2.4; p.burst = 2.4; p.safe = 2.4; } else if (p.named.ult === 'chrono') { out('us').forEach(q => { q.slow = 2.2; }); const q = out('op').filter(k => k !== p && able(k)).sort((x, y) => y.z - x.z)[0]; if (q) { pass(p, q, { lob: true, safe: true }); q.boost = 4; q.burst = 1.6; } } else { shoot(p, { power: .85, perfect: true, boost: true, op: true, quick: true }); } } }); return [0, 0]; }
       const ang = Math.abs(p.x) / Math.max(1, Math.abs(gz - p.z));
       if (dg < 12 && ang < 1.3 && !p.slow && R() < (dg < 7 ? .75 : dg < 9.5 ? .36 : .1) * (df > 1.4 ? 1.2 : .65) * (.6 + sk)) { shoot(p, { power: R() < sk * .7 ? .8 : .45 + R() * .5, ax: (R() < .5 ? -1 : 1) * (.55 + R() * .4) }); return [0, 0]; }
       if (df < 2 && p.cd <= 0 && R() < sk * .34) { trick(p, us ? cfg.equip[p.slot] : ['step', 'sole', 'croq', 'vturn'][R() * 4 | 0]); if (p.trick) return [0, 0]; }
@@ -386,7 +400,7 @@ FB.createMatch = cfg => {
       gauge(dt * 1.7); M.opG = Math.min(100, M.opG + dt * (1.6 + diff * 2.6)); if (M.chrono > 0) M.chrono -= dt;
       if (b.owner) M.poss[b.owner.side === 'us' ? 0 : 1] += dt;
       if (!M.golden && !b.shot && !M.choice && (M.clock -= dt) <= 0) { M.clock = 0; return halfEnd(); }
-      autoSwitch(); if (cfg.mode === 'choice') choices(dt);
+      autoSwitch(); if (cfg.mode === 'choice') choices(dt); autoUlt(dt);
       if (M.choice) dt *= .045; // 생각하는 동안 세상이 아주 느리게 흐름
     }
     // 역할: 볼 쫓기 · 압박

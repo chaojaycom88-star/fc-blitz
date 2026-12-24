@@ -5,7 +5,7 @@ FB.createLobby = V => {
   const Lb = { on: false, kind: '', slot: null, spin: 0, drag: 0, jobs: [] }; let heroes = [], t = 0, act = null, at = 0, cam = [0, 1, 5, 0, 1, 0, 40], want = cam.slice(), venue = '';
   const kitOf = o => { const k = FB.KITS[(o && o.kit) || FB.save.kit]; return { kit: k.kit, trim: k.trim }; };
   const mk = (slot, o) => { const p = V.addPlayer({ ...FB.LOOK[slot], body: slot, label: FB.nameOf(slot), ...kitOf(o), kit: slot === 'JAY' ? FB.mixHex(kitOf(o).kit, '#000000', .45) : kitOf(o).kit, own: true, hi: true, scale: 1.08 }); p.slot = slot; p.face({ 23: 0 }); return p; };
-  const drop = p => { V.scene.remove(p.root); p.sh.material.dispose(); p.dispose(); V.players.splice(V.players.indexOf(p), 1); };
+  const drop = p => V.dropPlayer(p);
   let ball = null;
   Lb.show = (kind, o = {}) => { // kind: title | lobby | squad | shop
     const ven = o.venue || FB.TOURS[FB.MATCHES[Math.min(FB.save.next, 9)].tour].venue;
