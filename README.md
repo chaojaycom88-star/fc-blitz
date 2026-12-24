@@ -15,7 +15,7 @@
 [APK 내려받기](https://github.com/chaojaycom88-star/fc-blitz/raw/claude/mobile-game-v2/download/woori-five.apk) (Android 7 이상, 인터넷 없이 실행)
 
 - `android/` 앱 소스. 게임 파일을 APK에 담아 전체 화면 웹뷰로 실행합니다.
-- 다시 만들기: `KEYSTORE=서명키 KEYPASS=비밀번호 android/build.sh 2 1.0.1 download/woori-five.apk` (번호는 매번 올리기). 같은 서명 키로 만들어야 기존 앱 위에 업데이트됩니다. 서명 키는 저장소에 올리지 않습니다.
+- 다시 만들기: `KEYSTORE=서명키 KEYPASS=비밀번호 android/build.sh 3 1.0.2 download/woori-five.apk` (번호는 매번 올리기). 같은 서명 키로 만들어야 기존 앱 위에 업데이트됩니다. 서명 키는 저장소에 올리지 않습니다.
 
 키보드: 방향키 또는 WASD 이동, J 슛·압박, K 패스·발 뻗기, L 개인기·슬라이딩, I 교체, Space 필살기·이글 아이, 1~4 선택지.
 
