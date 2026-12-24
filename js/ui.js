@@ -179,8 +179,15 @@ U.eagle = v => { const e = $('.eag', over); if (!v) return e && e.remove(); if (
 
 // ---- 연출 글자 ----
 const put = (cls, html, ms, st) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; if (st) d.style.cssText = st; fx.append(d); if (ms) setTimeout(() => d.remove(), ms); return d; };
-U.word = (x, y, t, c) => put('word ' + (c || ''), esc(t), 950, `left:${clamp(x, 78, FB.view.w - 88)}px;top:${clamp(y, 120, FB.view.h - 120)}px`);
-U.big = (t, sub, red, d = 1.6, fs = 96, y = 32) => put('big ' + (red ? 'r' : ''), esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''), d * 1000, `--d:${d}s;--fs:${fs}px;--y:${y}%`);
+// 중계 자막: 화면 위쪽 한 자리에 한 줄만. 선수 머리 위에는 글씨를 띄우지 않는다
+let callT = 0, callP = 0;
+U.call = (name, t, o = {}) => { // o.p 중요도(0~3), o.k 색(gold·warn), o.d 초
+  const now = performance.now(), p = o.p || 0; if (now < callT && p < callP) return; fx.querySelectorAll('.call').forEach(e => e.remove()); const d = o.d || 1.15; callT = now + d * 700; callP = p; put('call ' + (o.k || ''), `<i></i>${name ? `<span>${esc(name)}</span>` : ''}<b>${esc(t)}</b>`, d * 1000, `--d:${d}s`);
+};
+U.quote = (name, t) => { fx.querySelectorAll('.quote').forEach(e => e.remove()); put('quote', `<span>${esc(name)}</span><p>${esc(t)}</p>`, 1900); }; // 골 넣은 선수의 한마디
+U.edge = () => { fx.querySelectorAll('.edge').forEach(e => e.remove()); put('edge', '', 480); }; // 뚫리거나 뺏겼을 때 화면 가장자리만 살짝 붉게
+U.pin = (x, y) => put('pin', I.pass, 1000, `left:${clamp(x, 24, FB.view.w - 24)}px;top:${clamp(y, 120, FB.view.h - 120)}px`); // 볼을 달라는 동료
+U.big = (t, sub, red, d = 1.6, fs = 64, y = 32) => put('big ' + (red ? 'r' : ''), `<div><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`, d * 1000, `--d:${d}s;--fs:${fs}px;--y:${y}%`);
 U.cutin = (img, up, name, t, c) => { fx.querySelectorAll('.cut').forEach(e => e.remove()); put('cut', `<img class="${up ? 'up' : ''}" src="${img}" alt=""><small>${esc(name)}</small><b>${esc(t)}</b>`, 850, `--c:${c};--c2:${FB.mixHex(c, '#ffffff', .4)}`); };
 U.flash = () => put('flash', '', 300); U.speed = () => put('speed', '', 500);
 U.confetti = (n = 60) => { const c = ['#ffe600', '#ff3b47', '#38c8ff', '#fff', '#25c978']; for (let i = 0; i < n; i++) put('cf', '', 3600, `left:${R() * 100}%;background:${c[i % 5]};--d:${1.8 + R() * 1.7}s;--x:${(R() - .5) * 160}px;--r:${R() * 1600 - 800}deg;animation-delay:${R() * .4}s`); };
