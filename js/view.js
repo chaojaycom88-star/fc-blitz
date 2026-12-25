@@ -50,16 +50,18 @@ FB.createView = canvas => {
   V.dropPlayer = p => { scene.remove(p.root); p.sh.material.dispose(); p.dispose(); const i = V.players.indexOf(p); if (i >= 0) V.players.splice(i, 1); };
   V.tickGhosts = dt => ghosts.forEach(m => { if (m.life > 0) { m.life -= dt; m.material.uniforms.a.value = Math.max(0, m.life / m.L) * m.a0; m.visible = m.life > 0; } });
   V.look = (side, slot, kits) => { const K = kits[side], base = FB.LOOK[slot]; if (side === 'us') return FB.usLook(slot); const h = K.hairs[FB.SLOTS.indexOf(slot)], body = slot === 'JAY' ? 'JAY' : K.bodies[FB.SLOTS.indexOf(slot)]; return { body, num: K.nums[FB.SLOTS.indexOf(slot)], dye: h, eye: '#6a4a3a', ...(slot === 'JAY' ? {} : FB.kitLook(K)), kit: slot === 'JAY' ? FB.mixHex(K.kit, K.kit > '#888888' ? '#000000' : '#ffffff', .4) : K.kit, trim: K.trim, label: K.names[slot] || '', shoe: '#30323c' }; };
-  V.load = (venue, M, kits) => {
-    V.clear(); V.stadium = FB.buildStadium(venue, [kits.us.name, kits.op.name]); scene.add(V.stadium); V.stadium.apply(scene); V.M = M; V.mode = 'intro'; V.t0 = 0;
+  V.load = (venue, M, kits, mood) => {
+    V.clear(); V.stadium = FB.buildStadium(venue, [kits.us.name, kits.op.name], mood); scene.add(V.stadium); V.stadium.apply(scene); V.M = M; V.mode = 'intro'; V.t0 = 0;
     M.P.forEach(p => { p.v = V.addPlayer({ ...V.look(p.side, p.slot, kits), scale: (p.gk ? 1.16 : p.slot === 'JW' ? 1.12 : 1.08) }); }); ball = FB.makeBall(FB.BALLS[FB.save.ball]); ball.scale.setScalar(.92); scene.add(ball); bshadow.visible = true; trail.material.uniforms.c.value.set(FB.BALLS[FB.save.ball].trail); V.ballTrail = FB.BALLS[FB.save.ball].trail;
   };
+  V.pick = (sx, sy, z) => { v1.set(sx / V.w * 2 - 1, 1 - sy / V.h * 2, .5).unproject(cam).sub(cam.position); const t = (z - cam.position.z) / v1.z; return t > 0 ? [cam.position.x + v1.x * t, cam.position.y + v1.y * t] : null; }; // 화면의 한 점 → 골문 평면 위의 자리
   V.project = (x, y, z) => { v1.set(x, y, z).project(cam); return { x: (v1.x + 1) / 2 * V.w, y: (1 - v1.y) / 2 * V.h, on: v1.z < 1 && Math.abs(v1.x) < 1.1 && Math.abs(v1.y) < 1.1 }; };
 
   // ---- 자세 고르기 ----
   function pose(p, dt) {
     const M = V.M, b = M.ball, own = b.owner === p, pl = p.v; let a, k = 1 - Math.exp(-dt * 18);
-    if (p.act) { a = FB.pose.sample(p.act, clamp(p.at / p.ad, 0, 1), p.flip); k = 1 - Math.exp(-dt * 34); }
+    if (p.still) { a = FB.MEMKIT.P[p.still]; k = 1 - Math.exp(-V.real * 9); }
+    else if (p.act) { a = FB.pose.sample(p.act, clamp(p.at / p.ad, 0, 1), p.flip); k = 1 - Math.exp(-dt * 34); }
     else if (M.phase === 'goal' && p.cel) { a = p.cel === 'plane' ? FB.pose.plane(p.ph) : p.cel === 'dance' ? FB.pose.dance(M.t) : p.cel === 'sad' ? FB.pose.sample('sad', (M.pt % 3) / 3) : FB.pose.sample(p.cel, clamp((p.celT += dt) / FB.ANIMS[p.cel].dur, 0, 1)); }
     else if (own && (!p.gk || p.fly || p.feet)) { const f = M.near(M.outfield(p.side === 'us' ? 'op' : 'us'), p), low = f ? clamp((4 - Math.hypot(f.x - p.x, f.z - p.z)) / 2.4, 0, 1) : 0; p.low = lerp(p.low || 0, low, Math.min(1, dt * 6)); a = FB.pose.dribble(p.ph, clamp(p.spd / 6, 0, 1), M.t, p.seed, p.lean, p.low); }
     else if (own && p.gk) { a = FB.pose.sample('catch', 1); if (p.spd > .4) a = FB.pose.carry(FB.pose.move(p.ph, clamp(p.spd / 6.2, 0, 1), M.t, p.seed, false), a); }
@@ -81,6 +83,10 @@ FB.createView = canvas => {
     else if (m === 'flight' && f) { const q = f.q, s = f.side, d = f.p.dir; gp.set(clamp((b.x + q.x) / 2 + s * 4.6, -W - .3, W + .3), 2 + b.y * .3, lerp(b.z, q.z, .5) - d * 4.4); gt.set(lerp(b.x, q.x, .5), .9 + b.y * .3, lerp(b.z, q.z, .55)); k = 5.5; F = 54; }
     else if (m === 'shot' && b.shot || m === 'shot' && b.dead) { const d = b.shot ? b.shot.by.dir : Math.sign(b.z); gp.set(clamp(b.x * .75, -8, 8), 1.9 + Math.abs(b.y) * .35, b.z - d * 5.2); gt.set(b.x * .55, 1.15, d * (L + 1)); k = 6; F = 56; }
     else if (m === 'goal' && f) { const p = f.p, a = V.mt * .55 + (f.a0 || 0); gp.set(p.x + Math.sin(a) * 4.1, 1.5 + V.mt * .12, p.z + Math.cos(a) * 4.1); gt.set(p.x, 1.05, p.z); k = 4; F = 48; }
+    else if (m === 'huddle' && f) { // 하프타임: 말하는 사람을 앞에서 비춘다. p가 없으면 다섯이 모인 자리 전체
+      const c = f.c; if (f.p) { const p = f.p, a = p.h + (f.side || 1) * .42, d = (f.d || 1.75) - Math.min(.3, V.mt * .03), y = p.gk ? 1.78 : 1.62; gp.set(p.x + Math.sin(a) * d, y, p.z + Math.cos(a) * d); gt.set(p.x, y - .07, p.z); k = 5; F = 42; O = .13; } else { const a = (f.a || 0) + V.mt * .05; gp.set(c.x + Math.sin(a) * 5.4, 2.1, c.z + Math.cos(a) * 5.4); gt.set(c.x, .95, c.z); k = 3.4; F = 48; O = .12; } }
+    else if (m === 'stand') { const u = Math.min(1, V.mt / 4); gp.set(lerp(-4.5, -2, u), 2.2, lerp(3, -1, u)); gt.set(lerp(-13.5, -12.5, u), 1.35, lerp(-9.5, -13.5, u)); k = 4; F = 40; O = .1; } // 관중석을 훑는다
+    else if (m === 'final' && f) { const p = f.p; gp.set(p.x + (f.side || 1) * .5, 1.8, p.z - p.dir * 4.6); gt.set(p.x * .42, 1.1, p.dir * L); k = 4.5; F = 47; } // 마지막 슛 · 마지막 수비: 차는 선수 등 뒤에서 골문을 본다
     else if (m === 'opgoal') { gp.set(4, 3, 9); gt.set(b.x, 1, L); k = 3; }
     else { // 따라가기: 공격 방향 앞쪽을 넓게
       const o = b.owner, x = o ? lerp(b.x, o.x, .5) : b.x, dirz = o ? o.dir : 0; const lx = clamp(x * .8, -6.2, 6.2), z = clamp(b.z, -L + 1.5, L - 1); const cz = Math.min(z + 8.1, 20.6); gp.set(lx, 6.9 + (z + 8.1 - cz) * .55, cz); gt.set(lx, .5, z - 2.7 + dirz * .8); k = 4.2; F = 56; O = (V.pad || 0) + (V.pad && o && o.gk && o.side === 'us' ? clamp((o.z - 6) / 8, 0, 1) * .17 : 0); }
@@ -142,7 +148,7 @@ FB.createView = canvas => {
     if (V.custom) { V.custom(dt); ps.tick(dt); return; }
     if (!M) return;
     if (V.replay) { [ctrlRing, passRing, foeRing, arrow, reticle].forEach(m => { m.visible = false; }); replay(dt); ps.tick(dt); r.render(scene, cam); return; }
-    const sd = M.choice ? sim * .05 : sim; for (const p of M.P) { pose(p, sd); p.v.update(p.x, 0, p.z, p.h); const cd = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); p.v.root.visible = cam.position.y > 3 || cd > 1.7; p.v.lod(cd); p.v.ol.visible = !V.lite || cd < 7; }
+    const sd = M.choice ? sim * .05 : sim; for (const p of M.P) { pose(p, sd); p.v.update(p.x, 0, p.z, p.h); const cd = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); p.v.root.visible = cam.position.y > 3 || cd > (V.mode === 'huddle' ? .8 : 1.7); p.v.lod(cd); p.v.ol.visible = !V.lite || cd < 7; }
     ballView(M.ball, sd); fx(sd); marks(); ps.tick(M.choice ? dt * .1 : sim); aim(dt);
     if (M.phase === 'play' || M.phase === 'goal' && M.pt < 1) { recT += sd; if (recT > 1 / 30) { recT %= 1 / 30; V.rec.push(snapF(M)); if (V.rec.length > 130) V.rec.shift(); } }
     r.render(scene, cam);

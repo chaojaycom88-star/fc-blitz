@@ -16,7 +16,7 @@ FB.VENUES = {
 // ---- 배경 그림 불러오기 ----
 const imgs = {}, CAP = 2.4; // 전경을 찍은 위치: 가운데 원 위 2.4m
 const getImg = n => imgs[n] || (imgs[n] = new Promise(r => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => r(i)); i.onerror = () => { delete imgs[n]; r(null); }; i.src = 'art/bg/' + n + '.webp'; }));
-FB.loadBg = v => Promise.all(['f', 'b', 't'].map(k => getImg(v + '_' + k)));
+FB.loadBg = (v, mood) => Promise.all([...['f', 'b', 't'], ...(mood ? ['e_f', 'e_b', 'n_f', 'n_b', 'm_f', 'm_b'] : [])].map(k => getImg(v + '_' + k)));
 const PANO = `uniform sampler2D fT, bT; uniform float uR; vec3 pano(vec3 d){ float la = clamp((atan(d.y, length(d.xz)) + 0.3141593) / 1.3962634, 0.002, 0.998), u = atan(d.x, -d.z) / 3.1415927; return abs(u) <= 0.5 ? texture2D(fT, vec2(clamp(u + 0.5, 0.0006, 0.9994), la)).rgb : texture2D(bT, vec2(clamp((u > 0.0 ? u - 1.0 : u + 1.0) + 0.5, 0.001, 0.999), la)).rgb; }`;
 // 둥근 사각형 둘레를 따라 단면(prof: [바깥으로 거리, 높이, 관중석 여부])을 두른 틀
 function shell(prof, rad, box) {
@@ -41,14 +41,19 @@ function detailTex(id) {
   else for (let i = 0; i < 16000; i++) { const g = R() < .5 ? 10 : 245; x.fillStyle = `rgba(${g},${g},${g},${.06 + R() * .14})`; const w = .7 + R() * 1.7; x.fillRect(R() * n, R() * n, w, w); }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
 }
-FB.buildStadium = (id, teams) => {
+// ---- 이야기가 있는 경기의 골목 ---- 빈 관중석(e) · 밤(n) · 이웃의 순서표(m: 밝기 = 몇 번째로 오는 사람)를 겹쳐, 사람이 한 명씩 늘고 해가 진다
+const PANO2 = PANO.replace('vec3 pano(vec3 d){', 'uniform sampler2D fE, bE, fN, bN, fM, bM; uniform float uC, uN, uX; vec3 pano(vec3 d){').replace(/return abs[\s\S]*$/, `bool f = abs(u) <= 0.5; vec2 q = f ? vec2(clamp(u + 0.5, 0.0006, 0.9994), la) : vec2(clamp((u > 0.0 ? u - 1.0 : u + 1.0) + 0.5, 0.001, 0.999), la);
+ float id = f ? texture2D(fM, q).r : texture2D(bM, q).r; bool on = id > 0.002 && id <= uC; vec3 day = on ? (f ? texture2D(fT, q).rgb : texture2D(bT, q).rgb) : (f ? texture2D(fE, q).rgb : texture2D(bE, q).rgb), ngt = f ? texture2D(fN, q).rgb : texture2D(bN, q).rgb; if (on) ngt = day * mix(vec3(0.20, 0.22, 0.36), vec3(0.30, 0.26, 0.24), uX);
+ float g = 4.0 * uN * (1.0 - uN); vec3 dusk = day * mix(vec3(1.0), vec3(1.06, 0.66, 0.50), min(1.0, uN * 2.0)); vec3 c = mix(dusk, ngt, smoothstep(0.35, 1.0, uN)); return c * (1.0 + 0.06 * g); }`);
+FB.buildStadium = (id, teams, mood) => {
   const V = FB.VENUES[id], g = new T.Group(), trash = [], anim = [], add = (m, p = g) => { p.add(m); trash.push(m); return m; }; let dead = false;
   // ---- 전경 + 바닥 ----
   const px1 = c => { const k = cv(4, 4), q = k.getContext('2d'); q.fillStyle = c; q.fillRect(0, 0, 4, 4); return tex(k); }, uT = { value: 0 }, uJ = { value: 0 }, tx = { fT: { value: px1(V.avg[0]) }, bT: { value: px1(V.avg[0]) }, tT: { value: px1(V.out) } }, rT = { value: px1(V.avg[0]) }, det = detailTex(id);
+  const MU = mood ? { fE: { value: px1(V.avg[0]) }, bE: { value: px1(V.avg[0]) }, fN: { value: px1('#0a1230') }, bN: { value: px1('#0a1230') }, fM: { value: px1('#000') }, bM: { value: px1('#000') }, uC: { value: 0 }, uN: { value: 0 }, uX: { value: 1 } } : {}, PA = mood ? PANO2 : PANO; Object.assign(tx, MU);
   const low = FB.save && FB.save.opt.q === 'low', put = (u, im, mip) => { if (dead || !im) return; let src = im; const mx = FB.maxTex || 4096, sc = Math.min(low ? .5 : 1, mx / im.width); if (sc < 1) { src = cv(Math.round(im.width * sc), Math.round(im.height * sc)); src.getContext('2d').drawImage(im, 0, 0, src.width, src.height); } const t = new T.Texture(src); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = !!mip; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.anisotropy = mip ? 8 : 1; t.needsUpdate = true; u.value.dispose(); u.value = t; };
   g.ready = FB.loadBg(id).then(([f, b, t]) => { put(tx.fT, f); put(tx.bT, b); put(tx.tT, t, true); if (dead || !f || !b) return; const c = cv(512, 128), q = c.getContext('2d'); q.filter = 'blur(2.5px)'; q.drawImage(f, 128, 0, 256, 128); q.drawImage(b, 0, 0, b.width / 2, b.height, 384, 0, 128, 128); q.drawImage(b, b.width / 2, 0, b.width / 2, b.height, 0, 0, 128, 128); rT.value.dispose(); rT.value = tex(c); }); // 바닥 반사용 흐린 전경 (한 바퀴)
   const bgMat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...tx, t: uT, j: uJ, uF: { value: { arena: 1, world: .7, qual: .5, cup: 1.5 }[id] || 0 } }, vertexShader: 'attribute float st; varying vec3 vP; varying float vS; void main(){ vP = (modelMatrix * vec4(position,1.0)).xyz; vS = st; gl_Position = projectionMatrix * viewMatrix * vec4(vP,1.0); }',
-    fragmentShader: `varying vec3 vP; varying float vS; uniform float t, j, uF; ${PANO.replace('uniform float uR;', '')}
+    fragmentShader: `varying vec3 vP; varying float vS; uniform float t, j, uF; ${PA.replace('uniform float uR;', '')}
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 void main(){ vec3 d = vP - vec3(0.0,${CAP.toFixed(1)},0.0); float s = smoothstep(0.5, 1.0, vS); if (s > 0.0) { float q = vP.x * 1.1 + vP.z * 1.3; d.y += s * (0.012 + 0.075 * j) * sin(t * (3.0 + 5.0 * j) + q * 2.1 + sin(q * 5.0) * 2.0) * smoothstep(0.0, 1.0, abs(sin(q * 3.7 + vP.y * 4.0))); }
  vec3 c = pano(d); if (uF > 0.0 && s > 0.5) { vec2 kk = vec2(vP.x + vP.z * 1.37, vP.y * 1.6) * 1.4, k = floor(kk); float tm = floor(t * 7.0 + h2(k) * 5.0); c += vec3(0.9,0.95,1.0) * exp(-22.0 * dot(fract(kk) - 0.5, fract(kk) - 0.5)) * 1.6 * step(1.0 - 0.0016 * uF * (0.6 + 5.0 * j), h2(k + tm * 0.37)); }
@@ -58,11 +63,11 @@ void main(){ vec3 d = vP - vec3(0.0,${CAP.toFixed(1)},0.0); float s = smoothstep
   FORM[id]().forEach(q => { const m = add(new T.Mesh(q, bgMat)); m.frustumCulled = false; m.renderOrder = -8; });
   const dome = add(new T.Mesh(new T.SphereGeometry(120, 32, 20), bgMat)); dome.renderOrder = -10; dome.frustumCulled = false; dome.geometry.setAttribute('st', new T.BufferAttribute(new Float32Array(dome.geometry.attributes.position.count), 1));
   const FX = 10.7, FZ = 18.725, flMat = new T.ShaderMaterial({ uniforms: { ...tx, dT: { value: det }, rT, uD: { value: V.det }, uR: { value: V.refl } }, vertexShader: 'varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP,1.0); }',
-    fragmentShader: `varying vec3 vP; uniform sampler2D tT, dT, rT; uniform float uD; ${PANO}
+    fragmentShader: `varying vec3 vP; uniform sampler2D tT, dT, rT; uniform float uD; ${PA}
 void main(){ vec2 a = vP.xz / vec2(${FX},${FZ}); float o = smoothstep(0.985, 1.0, max(abs(a.x), abs(a.y))); vec3 c = texture2D(tT, vec2(a.x, -a.y) * 0.5 + 0.5).rgb; if (o > 0.0) c = mix(c, pano(vP - vec3(0.0,${CAP.toFixed(1)},0.0)), o);
  float near = 1.0 - smoothstep(6.0, 26.0, distance(vP, cameraPosition)); float dt = texture2D(dT, vP.xz * ${id === 'gym' ? '1.35' : /arena|qual|cup/.test(id) ? '1.0' : '.9'}).r - 0.5; c *= 1.0 + dt * 2.0 * uD * near * (1.0 - o * 0.6);
  if (uR > 0.0) { vec3 v = normalize(vP - cameraPosition), r = reflect(v, vec3(0.0,1.0,0.0)); vec3 e = 1.0 / (abs(r) + 1e-4) * vec3(${id === 'gym' ? '19.0,15.0,30.0' : '19.0,20.0,27.0'}) - vP * sign(r) / (abs(r) + 1e-4); float m = min(e.x, min(e.y, e.z)); vec3 h = vP + r * m - vec3(0.0,${CAP.toFixed(1)},0.0); vec3 q = texture2D(rT, vec2(atan(h.x, -h.z) / 6.2831853 + 0.5, clamp((atan(h.y, length(h.xz)) + 0.3141593) / 1.3962634, 0.01, 0.99))).rgb; float f = pow(1.0 - max(dot(-v, vec3(0.0,1.0,0.0)), 0.0), 2.2); c = c * (1.0 - uR * f * 0.55) + q * uR * (0.10 + f); }
- gl_FragColor = vec4(c, 1.0);
+${mood ? ` float pl = 0.0; for (int i = 0; i < 4; i++) { vec2 w = vP.xz - vec2(i < 2 ? -8.0 : 8.0, mod(float(i), 2.0) < 0.5 ? -11.0 : 11.0); pl += exp(-dot(w, w) / 95.0); } float ph = (exp(-abs(abs(vP.x) - 13.0) / 7.0) * 1.3 + 0.18) * uC; c *= mix(vec3(1.0), mix(vec3(1.05, 0.70, 0.56), vec3(0.075, 0.095, 0.19) + uX * vec3(0.95, 0.82, 0.62) * pl * 0.62 + (1.0 - uX) * vec3(0.55, 0.66, 0.95) * ph, smoothstep(0.35, 1.0, uN)), min(1.0, uN * 2.0));` : ''} gl_FragColor = vec4(c, 1.0);
 #include <colorspace_fragment>
 }` });
   const floor = add(new T.Mesh(new T.PlaneGeometry(64, 76), flMat)); floor.rotation.x = -Math.PI / 2; floor.renderOrder = -7;
@@ -98,10 +103,22 @@ void main(){ vec2 a = vP.xz / vec2(${FX},${FZ}); float o = smoothstep(0.985, 1.0
     // 매달린 전광판
     const sc = cv(512, 256), se = sc.getContext('2d'), stx = tex(sc); g.score = (a, b, n0, n1) => { const bg = se.createLinearGradient(0, 0, 0, 256); bg.addColorStop(0, '#101528'); bg.addColorStop(1, '#05070f'); se.fillStyle = bg; se.fillRect(0, 0, 512, 256); se.fillStyle = V.board[1]; se.fillRect(0, 0, 512, 12); se.fillRect(0, 244, 512, 12); se.fillStyle = '#fff'; se.textAlign = 'center'; se.font = '900 38px Paperlogy'; se.fillText(n0, 128, 66, 210); se.fillText(n1, 384, 66, 210); se.fillStyle = '#ffd54a'; se.font = '900 140px Paperlogy'; se.fillText(`${a} : ${b}`, 256, 206); stx.needsUpdate = true; }; g.score(0, 0, (teams && teams[0]) || '', (teams && teams[1]) || ''); const dk = basic({ color: '#141823', fog: false }), fr = basic({ map: stx, fog: false }), cube = add(new T.Mesh(new T.BoxGeometry(8, 4, 3.4), [dk, dk, dk, dk, fr, fr])); cube.position.set(0, id === 'gym' || id === 'qual' ? 10.4 : 13.2, id === 'gym' || id === 'qual' ? -26.5 : -24); for (const k of [-3, 3]) { const w = add(new T.Mesh(new T.CylinderGeometry(.03, .03, 9, 5), dk)); w.position.set(k, cube.position.y + 6.4, cube.position.z); }
   }
+  if (mood) { // 관중 수(0~168) · 어두운 정도(0 낮 ~ 1 밤) · 조명(1 켜짐, 0 꺼짐)
+    const N = FB.PEOPLE.length, S = g.mood = { n: 0, night: 0, lamp: 1, cut: 0 }; let n = 0, k = 0, x = 1, ph = 0; const near = t => { t.minFilter = t.magFilter = T.NearestFilter; t.generateMipmaps = false; t.colorSpace = T.NoColorSpace; t.needsUpdate = true; };
+    g.ready = Promise.all([g.ready, ...['e_f', 'e_b', 'n_f', 'n_b', 'm_f', 'm_b'].map((q, i) => getImg(id + '_' + q).then(im => { if (dead || !im) return; const u = MU[['fE', 'bE', 'fN', 'bN', 'fM', 'bM'][i]]; if (i > 3) { const t = new T.Texture(im); near(t); u.value.dispose(); u.value = t; } else put(u, im); }))]);
+    const P = new Float32Array(N * 3), A = new Float32Array(N), pg = new T.BufferGeometry(); FB.PEOPLE.forEach((q, i) => P.set([q[0], q[2] + (Math.abs(q[1]) > L + 2 ? 1.25 : .75), q[1]], i * 3)); pg.setAttribute('position', new T.BufferAttribute(P, 3)); pg.setAttribute('a', new T.BufferAttribute(A, 1));
+    const pm = new T.ShaderMaterial({ uniforms: { t: uT, h: { value: 900 } }, vertexShader: 'attribute float a; uniform float t, h; varying float v; void main(){ vec3 p = position; float q = p.x * 7.3 + p.z * 3.1; p.y += sin(t * 2.2 + q) * 0.06; p.x += sin(t * 1.7 + q * 2.0) * 0.08; vec4 e = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * e; v = a; gl_PointSize = a > 0.01 ? (0.95 + 0.15 * sin(t * 5.0 + q)) * h / max(1.0, -e.z) : 0.0; }', fragmentShader: 'varying float v; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0, k = exp(-r * r * 22.0) * 1.5 + exp(-r * 4.2) * 0.42 * smoothstep(1.0, 0.6, r); gl_FragColor = vec4(vec3(0.86, 0.93, 1.0) * k * v, 1.0); }', transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+    const dim = [lm, ...new Set(ads.map(m => m.material))].map(m => ({ m, c: m.color.clone() })), pts = add(new T.Points(pg, pm)); pts.frustumCulled = false; pts.renderOrder = -4; const Lt = FB.light, c0 = new T.Color(), day = [V.lit, V.shade, V.rim], dusk = ['#ffc592', '#7a5f9c', '#ffb27a'], nite = ['#ffe9c8', '#4a4c8c', '#ffd9a0'], off = ['#8fa3dc', '#262c5c', '#cfe0ff'], mix = (o, a, b, u) => o.set(a).lerp(c0.set(b), u);
+    anim.push((t, dt) => {
+      const e = 1 - Math.exp(-dt * 2.4); n += (S.n - n) * (1 - Math.exp(-dt * 5)); k += (S.night - k) * (1 - Math.exp(-dt * (S.fast ? 5 : .5))); x += (S.lamp - x) * (1 - Math.exp(-dt * 16)); const flick = S.flick > 0 ? ((S.flick -= dt), Math.sin(t * 47) > 0 ? 1 : .15) : 1; ph += (S.cut - ph) * e;
+      MU.uC.value = (Math.floor(n + .5) + .5) / 255; MU.uN.value = k; MU.uX.value = x * flick; for (let i = 0; i < N; i++) { const w = i < n && ph * 1.25 > ((i * 37) % 100) / 100 ? 1 : 0; A[i] += (w - A[i]) * Math.min(1, dt * 7); } pg.attributes.a.needsUpdate = true;
+      const u = Math.min(1, k * 2), w = Math.max(0, k * 2 - 1), z = MU.uX.value, br = 1 - w * (1 - (.2 + z * .62)); dim.forEach(q => q.m.color.copy(q.c).multiplyScalar(br)); [Lt.lit, Lt.shade, Lt.rim].forEach((o, i) => { mix(o, day[i], dusk[i], u); o.lerp(c0.set(off[i]).lerp(new T.Color(nite[i]), z), w); });
+    });
+  }
   g.net = (z, px, py) => { const n = nets.find(k => k.s === Math.sign(z)); n.hit = { x: px, y: py, t: 0 }; };
   g.cheer = v => { uJ.value = v; }; let ch = 0; g.tick = (t, dt) => { uT.value = t; anim.forEach(f => f(t, dt)); ch = uJ.value; uJ.value = Math.max(.12 * V.crowd, ch - dt * .22); };
   g.apply = scene => { scene.fog = new T.Fog(V.fog, 34, 120); const Lt = FB.light; Lt.L.set(...V.L).normalize(); Lt.lit.set(V.lit); Lt.shade.set(V.shade); Lt.rim.set(V.rim); };
-  g.dispose = () => { dead = true; for (const k in tx) tx[k].value.dispose(); rT.value.dispose(); det.dispose(); trash.forEach(m => { m.geometry.dispose(); [].concat(m.material).forEach(mm => { if (mm.map) mm.map.dispose(); mm.dispose(); }); }); };
+  g.dispose = () => { dead = true; for (const k in tx) tx[k].value.dispose && tx[k].value.dispose(); rT.value.dispose(); det.dispose(); trash.forEach(m => { m.geometry.dispose(); [].concat(m.material).forEach(mm => { if (mm.map) mm.map.dispose(); mm.dispose(); }); }); };
   return g;
 };
 })();

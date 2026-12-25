@@ -18,12 +18,12 @@ function opponent(i) {
 }
 function play(i) {
   const mode = save.mode || 'choice'; if (!save.opt.auto && !save['help_' + mode]) { save['help_' + mode] = 1; store(); pend = i; return U.help(mode, 1); }
-  FB.nat = FB.isNat(i); S.play('whoosh'); S.music(null); U.close(); U.vs(i); Lb.stop(); V.clear(); FB.clearPlayers(); const op = opponent(i); FB.loadBg(FB.venueOf(i));
+  FB.nat = FB.isNat(i); S.play('whoosh'); S.music(null); U.close(); U.vs(i); Lb.stop(); V.clear(); FB.clearPlayers(); const op = opponent(i); FB.loadBg(FB.venueOf(i), !!FB.DRAMA[i]);
   setTimeout(() => {
     const M = FB.createMatch({ tactic: save.tactic, plan: save.plan, boost: save.tb, stats: Object.fromEntries(FB.SLOTS.map(k => [k, FB.STAT.map((_, j) => FB.statOf(k, j))])), idx: FB.eff(i), rule: (FB.rvRule(i) || {}).v, opG: FB.rvOf(i) ? 45 : 0, draw: !!FB.leagueOf(i), mode, auto: !!save.opt.auto, half: save.opt.len, equip: { ...save.equip }, gauge: FB.rvRule(i) && FB.rvRule(i).v.full ? 100 : 40 + FB.coachPerk('gauge'), ...FB.growCfg(), opp: { ovr: FB.oppOvr(i), named: op.named, tactic: FB.OPFORM[FB.MATCHES[i].plan] || 'diamond', plan: { ...FB.planOf(FB.MATCHES[i].plan), power: FB.MATCHES[i].tour > 1 ? 'on' : 'off' } } });
-    G = { M, i, mode, busy: true, slow: 1, slowT: 0, stop: 0, paused: false, op, t: 0, later: [], keys: {} }; FB.game = G; V.load(FB.venueOf(i), M, { us: { name: FB.usName(i) }, op: op.kits }); G.board = () => V.stadium.score && V.stadium.score(M.score[0], M.score[1], FB.usName(i), op.kits.name); G.board(); M.fastOk = () => mode !== 'direct' || M.cfg.auto; G.tl = FB.taleLog(); G.tk = {}; M.on = (t, d) => { const f = EV[t]; G && G.tl.on(t, d); if (f) f(d); if (G && /^(goal|passok|cut|steal|block|trickok|shot|save)$/.test(t) && d.p && d.p.side === 'us') for (const k of FB.SLOTS) if (!G.tk[k] && FB.taleLive(G.tl.L, k)) { G.tk[k] = 1; const g = G; setTimeout(() => { if (G !== g) return; U.call(FB.nameOf(k), '이야기 목표 달성', { k: 'gold', p: 2, d: 1.8 }); S.play('win'); }, t === 'goal' ? 1700 : 500); } };
+    G = { M, i, mode, busy: true, slow: 1, slowT: 0, stop: 0, paused: false, op, t: 0, later: [], keys: {} }; FB.game = G; V.load(FB.venueOf(i), M, { us: { name: FB.usName(i) }, op: op.kits }, !!FB.DRAMA[i]); if (FB.DRAMA[i]) G.dr = FB.createDrama(G, { V, U, S, slow }); G.board = () => V.stadium.score && V.stadium.score(M.score[0], M.score[1], FB.usName(i), op.kits.name); G.board(); M.fastOk = () => mode !== 'direct' || M.cfg.auto; G.tl = FB.taleLog(); G.tk = {}; M.on = (t, d) => { const f = EV[t]; G && G.tl.on(t, d); if (G && G.dr) G.dr.on(t, d); if (f) f(d); if (G && /^(goal|passok|cut|steal|block|trickok|shot|save)$/.test(t) && d.p && d.p.side === 'us') for (const k of FB.SLOTS) if (!G.tk[k] && FB.taleLive(G.tl.L, k)) { G.tk[k] = 1; const g = G; setTimeout(() => { if (G !== g) return; U.call(FB.nameOf(k), '이야기 목표 달성', { k: 'gold', p: 2, d: 1.8 }); S.play('win'); }, t === 'goal' ? 1700 : 500); } };
     V.setMode('intro'); V.snap(); S.crowd(.5);
-    setTimeout(() => { if (!G || G.M !== M) return; U.hud(i, mode); bindPad(); U.big('전반전', FB.isNat(i) ? `${FB.TOURS[FB.MATCHES[i].tour].name} ${FB.MATCHES[i].round}` : FB.rvRule(i) ? FB.rvRule(i).name : FB.TOURS[FB.MATCHES[i].tour].sub, 0, 1.5, 54, 30); setTimeout(() => { if (!G || G.M !== M) return; G.busy = false; S.music('match'); M.kickoff('us'); }, 1500); }, 900);
+    setTimeout(() => { if (!G || G.M !== M) return; U.hud(i, mode); bindPad(); if (G.dr) G.dr.hud(); U.big('전반전', FB.isNat(i) ? `${FB.TOURS[FB.MATCHES[i].tour].name} ${FB.MATCHES[i].round}` : FB.rvRule(i) ? FB.rvRule(i).name : FB.TOURS[FB.MATCHES[i].tour].sub, 0, 1.5, 54, 30); setTimeout(() => { if (!G || G.M !== M) return; G.busy = false; S.music('match'); M.kickoff('us'); }, 1500); }, 900);
   }, 1500);
 }
 const call = (p, t, o) => { if (isUs(p)) U.call(G.M.nm(p), t, o); }, spark = (p, c, n = 10, y = .5) => V.ps.burst(p.x, y, p.z, n, 3.6, c, .13, .36), slow = (v, t) => { G.slow = v; G.slowT = t; }, wait = (t, f) => G.later.push({ t, f }), isUs = p => p && p.side === 'us', cho = () => G.mode === 'choice' && !G.M.cfg.auto;
@@ -47,7 +47,7 @@ const EV = {
   passok(d) { if (isUs(d.p)) S.play('tapball'); }, tap() { S.play('tapball'); },
   shot(d) {
     S.play('shot'); S.crowd(.9); shake(d.super ? 1 : d.perfect ? .55 : .3); const p = d.p; if (d.super) { U.speed(); S.buzz(120); V.ring(p.x, p.z, '#ffb02a', 6); V.ps.burst(p.x, .3, p.z, 50, 8, V.FXC.meteor, .3, .8); } else if (isUs(p) && d.perfect && G.mode === 'direct') { call(p, 'PERFECT', { k: 'gold', p: 2 }); U.speed(); V.ring(p.x, p.z, '#5dff8f', 3.5); }
-    const nm = { curl: '감아차기', chip: '칩 슛', volley: '발리 슛', head: '헤더' }[d.style]; if (nm && !cho() && !(d.perfect && G.mode === 'direct')) call(p, nm, { p: 1 }); if (d.super || cho() || G.M.cfg.auto && d.d < 11) { V.setMode('shot', { p }); if (!d.super) slow(.62, .7); G.duelT = 0; }
+    const nm = { curl: '감아차기', chip: '칩 슛', volley: '발리 슛', head: '헤더' }[d.style]; if (nm && !cho() && !(d.perfect && G.mode === 'direct')) call(p, nm, { p: 1 }); if (d.super || cho() || G.dr && G.dr.busy() || G.M.cfg.auto && d.d < 11) { V.setMode('shot', { p }); if (!d.super) slow(.62, .7); G.duelT = 0; }
   },
   trick(d) { S.play('whoosh'); if (isUs(d.p)) { if (d.duel) { V.setMode('duel', { p: d.p, side: V.focus && V.focus.side || 1 }); slow(.42, .75); G.duelT = 1.05; } else V.ring(d.p.x, d.p.z, FB.SQUAD[d.p.slot].aura, 2.2); } },
   trickok(d) { S.play('slide'); if (isUs(d.p)) { S.buzz(30); S.play('cheer'); V.stadium.cheer(.5); V.ring(d.p.x, d.p.z, '#ffe600', 4); if (cho()) U.speed(); } if (isUs(d.p)) call(d.p, '돌파', { p: 1 }); else { V.ring(d.p.x, d.p.z, '#ff4d5e', 2.6); U.edge(); } },
@@ -68,23 +68,23 @@ const EV = {
     const M = G.M, b = M.ball, us = d.side === 'us'; U.eagle(false); $('.hud').classList.add('off'); G.board(); V.stadium.net(b.z, b.x, b.y); S.play('goal'); S.crowd(1); S.buzz(us ? [60, 40, 60, 40, 160] : 80); G.stop = .14; shake(d.super ? 1.2 : .7); V.stadium.cheer(1.4); U.flash(); if (us) { U.confetti(80); V.ps.burst(b.x, b.y, b.z, 70, 9, V.FXC[d.super ? 'meteor' : 'phantom'], .28, 1); }
     slow(.35, .55); if (V.stadium.score) V.stadium.score(M.score[0], M.score[1], FB.usName(G.i), G.op.kits.name); const p = M.scorer; M.P.forEach(q => { q.cel = null; });
     wait(.5, () => { U.big(us ? 'GOAL' : '실점', (us && !d.own && FB.nick(p.slot) ? FB.nick(p.slot) + ' ' : '') + M.nm(p) + (d.super ? ' · 필살기 골' : d.perfect && G.mode === 'direct' ? ' · PERFECT' : '') + (d.pts > 1 ? ` · ${d.why} 골 2점` : ''), !us, us ? 1.9 : 1.6, us ? 88 : 46, us ? 55 : 60); });
-    wait(1.0, () => { p.act = null; p.cel = us ? save.celeb : ['fist', 'plane'][R() * 2 | 0]; p.celT = 0; M.P.forEach(q => { if (q !== p && !q.gk) { q.cel = q.side === d.side ? 'fist' : 'sad'; q.celT = -R() * .3; } }); V.setMode('goal', { p, a0: p.h - .5 }); if (us) wait(.35, () => U.quote(M.nm(p), FB.SQUAD[p.slot].goal)); });
+    wait(1.0, () => { p.act = null; p.cel = us ? save.celeb : ['fist', 'plane'][R() * 2 | 0]; p.celT = 0; M.P.forEach(q => { if (q !== p && !q.gk) { q.cel = q.side === d.side ? 'fist' : 'sad'; q.celT = -R() * .3; } }); V.setMode('goal', { p, a0: p.h - .5 }); if (us) wait(.35, () => U.quote(M.nm(p), G.dr && G.dr.quote(p.slot) || FB.SQUAD[p.slot].goal)); });
     const next = () => { U.replay(false); if (G && G.M === M) { G.rp = null; const h = $('.hud'); if (h) h.style.visibility = ''; M.afterGoal(d.side); } }; wait(3.3, () => { if (fastOn() || V.rec.length < 25) return next(); U.replay(true); $('.hud').style.visibility = 'hidden'; S.play('whoosh'); G.rp = 1; V.startReplay(next); });
   },
   fly(d) { if (G.fl) return; G.fl = 1; S.play('whistle'); U.big('파워플레이', isUs(d.p) ? '골레이로까지 공격에 가담' : '상대 골문이 비었습니다', isUs(d.p) ? 0 : 1, 1.6, 44, 24); },
-  half() { S.play('whistle'); U.big('하프타임', G.M.score.join(' : '), 0, 1.9, 54, 30); V.setMode('intro'); wait(2, () => { U.big('후반전', '', 0, 1.2, 54, 30); G.M.nextHalf(); }); }, golden() { S.play('whistle'); U.big('골든골', '먼저 넣는 팀이 승리', 0, 2, 58, 30); V.setMode('intro'); wait(2.1, () => G.M.nextHalf()); },
+  half() { S.play('whistle'); U.big('하프타임', G.M.score.join(' : '), 0, 1.9, 54, 30); V.setMode('intro'); if (G.dr) return wait(1.7, () => G.dr.half(() => { U.big('후반전', '', 0, 1.2, 54, 30); G.M.nextHalf(); })); wait(2, () => { U.big('후반전', '', 0, 1.2, 54, 30); G.M.nextHalf(); }); }, golden() { S.play('whistle'); U.big('골든골', '먼저 넣는 팀이 승리', 0, 2, 58, 30); V.setMode('intro'); wait(2.1, () => G.M.nextHalf()); },
   order(d) { S.play('cutin'); U.call('작전 전환', d.text, { p: 3, d: 1.9 }); }, shout(d) { S.play('charge'); S.buzz(20); U.call('감독', FB.SHOUT[d.k].say, { p: 3, d: 1.4 }); },
   end(d) { S.play('whistle'); S.music(null); const g = G; wait(.7, () => finish(g, d.win)); }
 };
 function finish(g, win) {
-  const M = g.M, i = g.i, e = FB.eff(i), rq = FB.rvOf(i), du = FB.rvDuel(g.tl.L, i), got = FB.GOALS[i].map(q => ({ t: q[1], ok: win && (q[0] === 'duel' ? du[0] >= du[1] : !!M.goalMet(q[0])) })), old = save.stars[i] || [], fresh = got.filter((q, k) => q.ok && !old[k]).length, lg = FB.leagueOf(i), draw = M.score[0] === M.score[1], cb = FB.coachPerk('coin'), coins = Math.round(((win ? 240 + e * 20 + fresh * 150 : draw ? 220 : 100) + M.score[0] * 30) * (1 + cb / 100)), xp = win ? 60 + e * 8 : draw ? 40 : 25, lv = FB.level().lv, r = save.rec, s = M.st;
+  const M = g.M, i = g.i, e = FB.eff(i), rq = FB.rvOf(i), du = FB.rvDuel(g.tl.L, i), got = FB.GOALS[i].map(q => ({ t: q[1], ok: win && (q[0] === 'duel' ? du[0] >= du[1] : !!(g.dr && g.dr.met(q[0]) !== undefined ? g.dr.met(q[0]) : M.goalMet(q[0]))) })), old = save.stars[i] || [], fresh = got.filter((q, k) => q.ok && !old[k]).length, lg = FB.leagueOf(i), draw = M.score[0] === M.score[1], cb = FB.coachPerk('coin'), coins = Math.round(((win ? 240 + e * 20 + fresh * 150 : draw ? 220 : 100) + M.score[0] * 30) * (1 + cb / 100)), xp = win ? 60 + e * 8 : draw ? 40 : 25, lv = FB.level().lv, r = save.rec, s = M.st;
   save.coins += coins; save.xp += xp; if (win) save.stars[i] = got.map((q, k) => q.ok || !!old[k]); got.forEach((q, k) => { q.had = !!old[k]; }); r.goals += M.score[0]; if (!draw) r[win ? 'wins' : 'losses']++; r.games++; r.tricks += s.tricks; r.steals += s.steals; r.passes += s.passes; r.ults += s.ults; Object.keys(s.by).forEach(k => { r.by[k] = (r.by[k] || 0) + s.by[k]; }); const first = (win || !!lg) && i === save.next; let L = null; if (first) save.next++; if (first && i === FB.CLUB) save.champ = true; if (first && i === FB.LAST) save.cup = true;
   if (first && lg) { // 리그는 결과와 상관없이 다음 라운드로. 마지막 라운드가 끝나면 승점 순위로 진출을 가리고, 탈락이면 1라운드부터 다시
     const sv = FB.lgSave(lg); sv.r[lg.ms.indexOf(i)] = M.score.slice(); L = { l: lg, t: FB.table(lg), rank: FB.lgRank(lg), end: i === lg.ms[lg.ms.length - 1], ok: FB.lgPass(lg) }; if (L.end && !L.ok) { sv.n++; sv.r = []; save.next = lg.ms[0]; }
   } const pr = save.res[i]; if (!pr || M.score[0] - M.score[1] > pr[0] - pr[1]) save.res[i] = M.score.slice(); store();
-  const gr = FB.growMatch(e, win, draw, s.by), tl = FB.taleMatch(g.tl.L, win, M.score[1]), kg = s.gk.us, gk = [[s.saves, '선방'], [kg.sweep, '뒷공간 차단'], [kg.build + kg.thr, '배급']].filter(q => q[0]).map(q => `${q[1]} ${q[0]}`).join(' · '); store(); if (first && FB.taleOpen(i).length) FB.taleNew = FB.taleOpen(i); const rw = rq && FB.rvDone(i, win); if (rq) store();
+  const dr = g.dr && g.dr.end(win), gr = FB.growMatch(e, win, draw, s.by), tl = FB.taleMatch(g.tl.L, win, M.score[1]), kg = s.gk.us, gk = [[s.saves, '선방'], [kg.sweep, '뒷공간 차단'], [kg.build + kg.thr, '배급']].filter(q => q[0]).map(q => `${q[1]} ${q[0]}`).join(' · '); store(); if (first && FB.taleOpen(i).length) FB.taleNew = FB.taleOpen(i); const rw = rq && FB.rvDone(i, win); if (rq) store();
   G = FB.game = null; V.showPaths(null); U.clearFx(); U.close(); S.crowd(0); S.play(win ? 'win' : draw ? 'cheer' : 'lose'); const top = Object.entries(s.by).sort((a, b) => b[1] - a[1])[0], ps = M.poss[0] + M.poss[1] || 1; V.clear(); Lb.show('lobby', { slot: top ? top[0] : save.captain, venue: FB.venueOf(i) }); if (win) { Lb.react('fist'); U.confetti(70); }
-  U.result({ win, draw, i, du, L, lg, gr, tl, gk, us: FB.usName(i), score: M.score, opp: FB.MATCHES[i].team.name, goals: got, coins, cb, xp, lvup: FB.level().lv > lv && FB.level().lv, shots: s.shots[0], poss: Math.round(M.poss[0] / ps * 100), tricks: s.tricks, steals: s.steals }); FB.after = { win, draw, i, first, L, rw }; setTimeout(popLv, 2300);
+  U.result({ win, draw, i, du, L, lg, gr, tl, gk, us: FB.usName(i), score: M.score, opp: FB.MATCHES[i].team.name, goals: got, coins, cb, xp, lvup: FB.level().lv > lv && FB.level().lv, shots: s.shots[0], poss: Math.round(M.poss[0] / ps * 100), tricks: s.tricks, steals: s.steals }); FB.after = { win, draw, i, first, L, rw, dr }; setTimeout(popLv, 2300);
 }
 
 // ---- 화면 이동 ----
@@ -96,11 +96,12 @@ const rival = k => { const q = FB.rival(k), i = q.q.idx; if (!/new|end/.test(q.s
 const story = (lines, i, done) => { Lb.pause(false); if (lines[0][0] !== '#') Lb.show('vn', { venue: FB.venueOf(i) }); U.story(lines, i, done); };
 FB.memGo = (k, i) => { if (k) { Lb.stop(); Me.show(k); save.mem[k] = 1; store(); } else { Me.stop(); Lb.show('vn', { venue: FB.venueOf(i) }); } }; // 추억 장면으로 / 지금으로
 const begin = i => { // 새 장이 열리면 여는 이야기, 그 경기를 처음 뛰면 에피소드
-  const m = FB.MATCHES[i], t = m.tour, L = []; if (FB.TOUR_INTRO[t] && !save.seen['t' + t] && i === save.next) { save.seen['t' + t] = 1; L.push(...FB.TOUR_INTRO[t]); } if (m.pre && !save.seen['e' + i]) { save.seen['e' + i] = 1; L.push(...m.pre); } store(); if (L.length) story(L, i, () => play(i)); else play(i);
+  const m = FB.MATCHES[i], t = m.tour, L = []; if (FB.TOUR_INTRO[t] && !save.seen['t' + t] && i === save.next) { save.seen['t' + t] = 1; L.push(...FB.TOUR_INTRO[t]); } if (m.pre && !save.seen['e' + i]) { save.seen['e' + i] = 1; L.push(...m.pre); } else if (FB.DRAMA[i]) L.push(...(FB.drPre(i) || [])); store(); if (L.length) story(L, i, () => play(i)); else play(i);
 };
 const rename = (k, v) => { v = FB.clean(v, k === 'team' ? 12 : k.startsWith('n.') ? 8 : 10); if (!v) { if (k.startsWith('n.')) { delete save.names[k.slice(2)]; store(); } return; } if (k.startsWith('n.')) save.names[k.slice(2)] = v; else save[k] = v; store(); };
 const refresh = { lobby: () => { Lb.show('lobby', { slot: save.captain }); U.lobby(); }, squad: () => U.squad(Lb.slot), shop: () => U.shop(...(U.shopSel || [])), tour: () => U.tour() }, resheet = f => { const s = $('.sheet', over), y = s ? s.scrollTop : 0; f(); const n = $('.sheet', over); if (n) { n.style.animation = 'none'; n.scrollTop = y; } };
 const A = FB.act = {
+  drnext() { if (G && G.dr) G.dr.next(); return 1; }, drskip() { if (G && G.dr) G.dr.skip(); }, drpick(j) { if (G && G.dr) G.dr.pick(+j); return 1; },
   start() { S.unlock(); vol(); S.play('whistle'); S.music('menu'); if (!save.seen.open) return U.setup(); go('lobby'); },
   setupok() { save.seen.open = save.seen.mem = 1; store(); U.close(); story(FB.OPENING, 0, () => { go('lobby'); }); }, vnext() { U.vnext(); }, vskip() { U.vskip(); }, vpick(j) { U.vpick(+j); }, tale(k) { U.tale(k); }, taleof(k) { go('squad', k); U.tale(k); }, talego(k) { tale(k); }, talere(a) { const [k, c] = a.split('.'), q = FB.tale(k), C = q.T.ch[c]; U.close(); story([...C.pre, ...(+c < q.c ? C.end : [])], 0, () => { go('squad', k); U.tale(k); }); U.vtale(k, +c, 1); },
   talefin() { const f = !save.tlfin; U.close(); story(FB.TFIN.lines, 0, () => { if (f) { save.tlfin = 1; save.coins += FB.TFINCOIN; store(); } go('lobby'); if (f) { U.confetti(120); S.play('win'); U.toast(`코인 ${FB.TFINCOIN.toLocaleString('ko-KR')}을 받았어요`); } }); },
@@ -128,10 +129,10 @@ const A = FB.act = {
   stage(k) { const n = FB.nextStage(k); if (!n || !n.ok) return 1; if (save.coins < n.cost) { S.play('deny'); U.toast(`코인이 ${(n.cost - save.coins).toLocaleString('ko-KR')} 모자라요`); return 1; } save.coins -= n.cost; save.gr[k].st = n.n; store(); S.play('up'); U.confetti(30); regrow(k); U.toast(`필살기가 ${n.n}단계가 됐어요`); return 1; },
   useult(a) { const [k, v] = a.split('.'); save.gr[k].u = +v; store(); S.play('up'); regrow(k); return 1; }, ultv(a) { const [k, kind] = a.split('.'); showUlt(k, kind); }, rvult(a) { const [kind, i, w] = a.split('.'); showRv(kind, +i, () => (w ? U.rivals() : U.prep(+i))); },
   save() { U.eagle(false); if (G) G.M.doSave(); }, cskip() { if (G && G.cine) G.cine.skip(); else if (RL) RL.next(); }, retry() { play(FB.after.i); }, resok() {
-    U.clearFx(); const { win, draw, i, first, L, rw } = FB.after, m = FB.MATCHES[i]; if (m.rv) { const back = () => { go('tour'); U.rivals(); }; if (rw) return rival(m.rv); if (win) return back(); return story(m.lose, i, back); } if (!first && (win || FB.leagueOf(i))) return go('tour');
-    const T = win ? m.win : draw && L ? L.l.draw : m.lose, more = L && L.end ? (L.ok ? L.l.ok : L.l.no).map(([w, t]) => [w, t.replace('{rank}', L.rank)]) : [];
+    U.clearFx(); const { win, draw, i, first, L, rw, dr } = FB.after, m = FB.MATCHES[i]; if (m.rv) { const back = () => { go('tour'); U.rivals(); }; if (rw) return rival(m.rv); if (win) return back(); return story(m.lose, i, back); } if (!first && !dr && (win || FB.leagueOf(i))) return go('tour');
+    const T = dr || (win ? m.win : draw && L ? L.l.draw  : m.lose), more = L && L.end ? (L.ok ? L.l.ok : L.l.no).map(([w, t]) => [w, t.replace('{rank}', L.rank)]) : [];
     story([...T, ...more], i, () => {
-      if (L) { go('tour'); if (L.end && L.ok) U.confetti(110); return U.table(L.l.key, L); } go('lobby'); if (first && Object.values(FB.MEMS).some(q => q.after === i || (q.tour === m.tour && i === save.next - 1 && (!FB.MATCHES[i + 1] || FB.MATCHES[i + 1].tour !== m.tour)))) U.toast('추억 앨범에 새 사진이 들어왔어요'); if (!first || (i !== FB.CLUB && i !== FB.LAST)) return; U.confetti(120);
+      if (L) { go('tour'); if (L.end && L.ok) U.confetti(110); return U.table(L.l.key, L); } if (dr && !first) return go('tour'); go('lobby'); if (first && Object.values(FB.MEMS).some(q => q.after === i || (q.tour === m.tour && i === save.next - 1 && (!FB.MATCHES[i + 1] || FB.MATCHES[i + 1].tour !== m.tour)))) U.toast('추억 앨범에 새 사진이 들어왔어요'); if (!first || (i !== FB.CLUB && i !== FB.LAST)) return; U.confetti(120);
       U.sheet(i === FB.CLUB ? `<h2>세계 챔피언!</h2><p>${FB.esc(save.region)}의 골목 풋살장에서 다섯 친구가 시작한 ${FB.esc(save.team)}, ${i + 1}경기 끝에 세계 챔피언십 정상에 섰습니다.</p><p><b>그런데 이야기는 여기서 끝나지 않습니다.</b> ${FB.esc(save.country)} 국가대표팀이 다섯 명 모두를 불렀습니다. 다음 무대는 풋살 월드컵입니다.</p><div class="go"><button class="btn" data-a="go:tour">월드컵 일정 보기</button></div>` : `<h2>풋살 월드컵 우승!</h2><p>${FB.esc(save.region)}의 골목에서 시작한 다섯 친구가 ${i + 1}경기 끝에 ${FB.esc(save.country)}의 이름으로 월드컵을 들어 올렸습니다. 모든 별을 모아 완벽한 전설을 남겨 보세요.</p><div class="go"><button class="btn" data-a="close">좋았어</button></div>`);
     });
   },
@@ -140,7 +141,7 @@ const A = FB.act = {
 // 안드로이드 앱: 뒤로 가기 버튼(더 갈 곳이 없으면 'exit')과 화면 가장자리·키보드 높이
 FB.back = () => {
   if ($('.hpop')) { A.unhelp(); return ''; } if (RL) { RL.stop(); return ''; }
-  if (G) { if (G.paused) A.close(); else if (G.cine) G.cine.skip(); else A.pause(); return ''; }
+  if (G) { if (G.paused) A.close(); else if (G.cine) G.cine.skip(); else if (!(G.dr && G.dr.back())) A.pause(); return ''; }
   if (U.name === 'vn') { A.vskip(); return ''; } if (!save.seen.open) return 'exit'; if ($('.sheet', over)) { S.play('back'); A.close(); return ''; }
   if (/^(tour|squad|shop)$/.test(U.name)) { S.play('back'); go('lobby'); return ''; } return 'exit';
 };
@@ -201,7 +202,7 @@ let slowN = 0, frames = 0;
 FB.tick = dt => {
   if (Lb.jobs.length && !(G && G.cine)) Lb.jobs.shift()();
   if (G && !G.paused) {
-    G.t += dt; let k = 1; if (G.slowT > 0) { G.slowT -= dt; k = G.slow; } if (G.stop > 0) { G.stop -= dt; k = 0; } if (fastOn() && !G.M.choice) k *= 1.8; const M = G.M, sim = G.busy || G.rp ? 0 : dt * k;
+    G.t += dt; if (G.dr) G.dr.tick(dt); let k = 1; if (G.slowT > 0) { G.slowT -= dt; k = G.slow; } if (G.stop > 0) { G.stop -= dt; k = 0; } if (fastOn() && !G.M.choice) k *= 1.8; const M = G.M, sim = G.busy || G.rp ? 0 : dt * k;
     if (!G.busy) { const n = Math.max(1, Math.ceil(sim * 60 - .01)); for (let i = 0; i < n && G && !G.busy && sim; i++) M.step(sim / n); }
     if (G && !G.busy) for (let i = G.later.length - 1; i >= 0; i--) { const l = G.later[i]; if (!G.rp && (l.t -= dt * (fastOn() ? 1.5 : 1)) <= 0) { G.later.splice(i, 1); l.f(); if (!G) break; } }
     if (G) {
@@ -211,7 +212,7 @@ FB.tick = dt => {
       if (M.choice) { const s = $('.sit u', over); if (s) s.style.setProperty('--t', clamp(M.choice.t / M.choice.T, 0, 1)); } else if ($('.cho:not([style*="none"])', over)) U.choiceEnd('');
       if (G.back && V.mode === 'shot' && !M.ball.shot && M.phase === 'play' && V.mt > .3 && (G.backT = (G.backT || 0) + dt) > .7) { G.back = G.backT = 0; V.cut('follow'); } if (G.back && V.mode !== 'shot') G.back = 0;
       if (G.sq && !M.saveQ) { G.sq = 0; U.eagle(false); } if (G.chg) { G.chg = Math.min(1, G.chg + dt * 1.35); V.charge = G.chg; const r = $('.ring'); if (r) { r.hidden = false; r.style.setProperty('--p', G.chg); r.style.setProperty('--rc', G.chg > .9 ? '#ff4d5e' : G.chg >= .72 ? '#5dff8f' : '#fff'); } } else { const r = $('.ring'); if (r && !r.hidden) r.hidden = true; }
-      V.pad = G.mode === 'direct' ? .07 : .03; if (!G.rp) U.tick(M); V.frame(dt, sim);
+      V.pad = G.mode === 'direct' ? .07 : .03; if (!G.rp) U.tick(M); V.frame(dt, G.dr && G.dr.live ? dt * G.dr.live : sim);
     } return;
   }
   if (!G || G.paused) V.frame(dt, 0);

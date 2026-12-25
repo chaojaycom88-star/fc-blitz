@@ -27,6 +27,7 @@ FB.createMatch = cfg => {
     const d = M.score ? M.score[0] - M.score[1] : 0, k = M.half > 1 && !M.golden && d ? (d > 0 ? 'lead' : 'behind') : '', S = k && FB.SITU[k].v[plan0[k]], on = S && S[2] ? k + plan0[k] : '', q = { ...plan0, ...(on ? S[2] : {}), ...(M.shout ? FB.SHOUT[M.shout.k].o : {}) };
     PL.us = q; M.form = on && S[3] || cfg.tactic; K.us = FB.boostOf(q, M.form, cfg.boost); (M.P || []).forEach(p => { p.tgt = null; }); if (on !== mode0) { mode0 = on; if (on && !quiet) emit('order', { text: S[0], sub: FB.SITU[k].name }); }
   };
+  M.opPlan = k => { PL.op = { ...FB.planOf(k), power: PL.op.power }; M.P.forEach(p => { p.tgt = null; }); }; // 상대가 후반에 작전을 바꾼다
   M.setPlan = (p, t) => { plan0 = FB.planOf(p); if (t) cfg.tactic = t; mode0 = ''; replan(); }; M.bonus = () => K.us;
   M.doShout = k => { if (M.shout || M.shoutCd > 0 || M.phase !== 'play') return false; M.shout = { k, t: FB.SHOUT_T }; replan(1); emit('shout', { k }); return true; };
   const emit = (type, d = {}) => M.on(type, d);
@@ -155,11 +156,13 @@ FB.createMatch = cfg => {
       if (o.force === 'miss') { if (R() < .5) { tx = s * (GW + .5 + R()); } else ty = GH + .5 + R(); }
     }
     if (o.super) { tx = (gk.x > 0 ? -1 : 1) * (GW - .4); ty = 1 + R() * .8; v = 30; }
+    if (o.aim) { [tx, ty] = o.aim; v = o.v || v; } // 직접 겨눈 마지막 슛(js/drama.js)
     p.h = Math.atan2(tx - p.x, gz - p.z); p.boost = 0;
     const chip = o.style === 'chip' && !o.force; if (chip) { v = hyp(tx - b.x, gz - b.z) / clamp(.62 + d * .038, .72, 1.35); ty = .75 + pw * .75 + (R() - .5) * sig * .8; } // 칩샷: 높이 띄워 골레이로 머리 위로. 힘이 너무 세면 골대를 넘긴다
     else if (o.style === 'chip') { v = 11; if (o.force === 'goal') ty = 1.2; } if (o.style === 'curl') v = Math.min(v, 19); if (o.style === 'power') v += 4; if (o.op) v *= 1.15;
     const D = hyp(tx - b.x, gz - b.z), T = D / v; kick(p, tx, ty, gz, T);
-    if (o.style === 'cyc') { b.curve = -Math.sign(tx || 1) * 21; b.vx -= b.curve * T / 2; }
+    if (o.aim) { b.curve = o.curve || 0; b.vx -= b.curve * T / 2; }
+    else if (o.style === 'cyc') { b.curve = -Math.sign(tx || 1) * 21; b.vx -= b.curve * T / 2; }
     else if (o.style === 'curl') { b.curve = -Math.sign(tx || 1) * 16; b.vx -= b.curve * T / 2; }
     else if (!o.super && !chip && D > 7 && !o.force) { b.curve = (R() - .5) * 5; b.vx -= b.curve * T / 2; }
     b.shot = { by: p, side: p.side, super: !!o.super, kind: o.kind || 'meteor', perfect, t0: M.t, T, tx, ty, op: !!o.op, force: o.force || null, style: o.style || (o.volley ? 'volley' : ''), gkT: 0, done: false, d };
@@ -182,6 +185,10 @@ FB.createMatch = cfg => {
     if (gk.side === 'us' && on && !s.will && M.gauge >= M.eagleCost && !s.force?.startsWith('x')) { M.saveQ = { t: 1.15 }; emit('saveq', {}); if (cfg.auto) M.doSave(); }
     gk.dive = { t0: M.t + rd, tx: s.will ? cross : gk.x + Math.sign(cross - gk.x || 1) * Math.min(can + .3, Math.max(.4, Math.abs(cross - gk.x) - .75)), v: s.will ? Math.max(v, need / Math.max(.05, T - rd)) : v, low: s.ty < 1.1, small: Math.abs(cross - gk.x) < .55, k: s.d < 7.5 && gkOff(gk) > 1.7 && Math.abs(cross - gk.x) < 1.15 && s.style !== 'chip' }; if (M.after0) { const f = M.after0; M.after0 = null; f(); } // k: 가까운 1대1은 몸을 벌려 막는다
   }
+  M.reach = (tx, ty, sure) => { // 마지막 수비: 플레이어가 고른 쪽으로 골레이로가 몸을 날린다
+    const s = b.shot, gk = gkOf('us'); if (!s) return; const T = Math.max(.05, Math.abs(gk.z - b.z) / Math.max(1, Math.abs(b.vz))), ok = sure ?? Math.abs(s.cross - tx) < .95; s.force = 'xs'; s.will = s.sure = ok; gk.act = null;
+    const x = ok ? s.cross : clamp(tx, -GW, GW); gk.dive = { t0: M.t, tx: x, v: Math.max(7, Math.abs(x - gk.x) / Math.max(.05, T * .85)), low: ty < 1, small: Math.abs(x - gk.x) < .4 }; return ok;
+  };
   M.doSave = () => {
     if (!M.saveQ || !b.shot) return false;
     M.saveQ = null; M.gauge -= M.eagleCost; const gk = gkOf('us'), s = b.shot; s.will = true; s.sure = true;
@@ -475,7 +482,7 @@ FB.createMatch = cfg => {
   };
 
   // ---- AI ----
-  const vmax = p => (4.5 + (p.s[1] - 50) * .034) * (p.burst > 0 ? 1.4 : 1) * (p.phantom > 0 ? 1.2 : 1) * (b.owner === p ? .9 : 1) * (p.slow > 0 ? .45 : 1) * (p.sprint ? 1.26 : 1) * tired(p.side) * (b.owner && b.owner.side === p.side && breaking(p.side) ? ({ high: 1.15, mid: 1.06, low: .97 }[PL[other(p.side)].line]) * (1 + K[p.side].run - K[other(p.side)].slowb) : 1) * (p.side === 'us' && M.shout ? 1.025 : 1) * (lost(p.side) && b.owner && b.owner.side !== p.side && PL[p.side].trans !== 'mid' ? 1.05 : 1);
+  const vmax = p => (4.5 + (p.s[1] - 50) * .034) * (p.burst > 0 ? 1.4 : 1) * (p.phantom > 0 ? 1.2 : 1) * (b.owner === p ? .9 : 1) * (p.slow > 0 ? .45 : 1) * (p.sprint ? 1.26 : 1) * tired(p.side) * (b.owner && b.owner.side === p.side && breaking(p.side) ? ({ high: 1.15, mid: 1.06, low: .97 }[PL[other(p.side)].line]) * (1 + K[p.side].run - K[other(p.side)].slowb) : 1) * (p.side === 'us' && M.shout ? 1.025 : 1) * (M.home && p.side === 'op' ? .93 : 1) * (lost(p.side) && b.owner && b.owner.side !== p.side && PL[p.side].trans !== 'mid' ? 1.05 : 1);
   function home(p, atk) {
     if (p.fly) return { x: clamp(-b.x * .35, -4, 4), z: clamp(b.z - p.dir * 6.5, -L + 6, L - 6) };
     if (p.gk && b.owner && b.owner.side === p.side) { // 우리 볼: 볼 뒤를 받치며 4대3을 만들고, 볼이 넘어가면 하프라인 앞까지 올라가 역습에 대비한다
@@ -727,7 +734,7 @@ FB.createMatch = cfg => {
   // ---- 흐름 ----
   function place(side) {
     for (const p of M.P) {
-      const T = FB.TACTICS.diamond.def[p.slot]; Object.assign(p, { vx: 0, vz: 0, act: null, stun: 0, frozen: 0, burst: 0, safe: 0, cd: 0, phantom: 0, slow: 0, run: null, tgt: null, dive: null, duel: null, duelD: null, trick: null, wind: null, after: null, keep: null, cutT: 0, stam: 1, lean: 0, sprint: false, tk: null, cele: null, ultRun: false, hana: null, bull: null, fxk: '', wantPass: false, boost: 0, back: false, fly: false });
+      const T = FB.TACTICS.diamond.def[p.slot]; Object.assign(p, { vx: 0, vz: 0, act: null, stun: 0, frozen: 0, burst: 0, safe: 0, cd: 0, phantom: 0, slow: 0, run: null, tgt: null, dive: null, duel: null, duelD: null, trick: null, wind: null, after: null, keep: null, cutT: 0, stam: 1, lean: 0, sprint: false, tk: null, cele: null, ultRun: false, hana: null, bull: null, fxk: '', still: '', wantPass: false, boost: 0, back: false, fly: false });
       if (p.gk) { p.x = 0; p.z = ownZ(p) + p.dir * .8; } else { p.z = -p.dir * lerp(L * .86, 1.6, clamp(T[0] * 1.9, 0, 1)); p.x = (T[1] - .5) * 2 * W * -p.dir * .9; if (p.side !== side && hyp(p.x, p.z) < 3.4) p.z = -p.dir * 3.6; }
       p.h = p.dir > 0 ? 0 : Math.PI;
     }

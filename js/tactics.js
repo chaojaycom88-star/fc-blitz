@@ -37,7 +37,7 @@ FB.SHOUT = {
   calm: { name: '침착하게', icon: 'pass', say: '천천히, 볼 돌려!', o: { atk: 'poss', tempo: 'slow', shoot: 'sure' } },
   run: { name: '뒷공간', icon: 'bolt', say: '뒷공간으로 뛰어!', o: { atk: 'fast', tempo: 'fast', width: 'wide' } },
   shoot: { name: '때려', icon: 'shoot', say: '보이면 바로 때려!', o: { shoot: 'early', tempo: 'fast' } },
-  lock: { name: '잠가', icon: 'eye', say: '내려서서 막아!', o: { line: 'low', press: 'soft', trans: 'drop' } }
+  lock: { name: '잠가', icon: 'lock', say: '내려서서 막아!', o: { line: 'low', press: 'soft', trans: 'drop' } }
 };
 FB.SHOUT_T = 10; FB.SHOUT_CD = 6;
 // 운영마다 어울리는 세부 지시. 우리 팀은 운영을 고르면 이 값으로 시작하고, 상대 팀도 이대로 뛴다
