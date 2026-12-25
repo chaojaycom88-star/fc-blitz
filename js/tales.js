@@ -5,7 +5,7 @@ const FB = window.FB, PI = Math.PI, { P, run, still } = FB.MEMKIT;
 Object.assign(FB.NPC, {
   '@민준': { body: 'BY', dye: '#4a3222', c: ['#ff8a5a', '#fff3e0', '#33405e'], size: .72, kid: 1 }, '@소이': { body: 'KIRA', dye: '#3a2420', c: ['#ffd24a', '#ffffff', '#5a3f8a'], size: .68, kid: 1 }, '@꼬마': { body: 'JW', dye: '#23262f', c: ['#6fd0a0', '#ffffff', '#2f3a55'], size: .74, kid: 1 },
   '@유달리': { body: 'HY', dye: '#8a4a2a', c: ['#2fae6a', '#eafff2', '#1f2a3a'], size: 1.07 }, '@후배': { body: 'JW', dye: '#5a3a28', c: ['#f0f3fa', '#ff5a4a', '#ff5a4a'], size: .98 }, '@후배 둘': { body: 'KIRA', dye: '#2a2430', c: ['#f0f3fa', '#2f7bff', '#2f7bff'], size: .95 }, '@코치': { body: 'JW', dye: '#8b8f98', c: ['#2b3a5a', '#ffd24a', '#23293a'], size: 1.09 },
-  '@한서준': { body: 'KIRA', dye: '#2a2f45', c: ['#39326a', '#c8bcff', '#1c1a30'], size: 1.07 }, '@태호': { body: 'HY', dye: '#3a2a22', c: ['#e8792a', '#fff0dc', '#2a2f3d'], size: 1.12 }, '@안전한': { body: 'JW', dye: '#1f2026', c: ['#d8452e', '#ffe27a', '#23262f'], size: 1.13 },
+  '@한서준': { body: 'JW', dye: '#363a42', c: ['#39326a', '#c8bcff', '#1c1a30'], size: 1.07 }, '@태호': { body: 'HY', dye: '#3a2a22', c: ['#e8792a', '#fff0dc', '#2a2f3d'], size: 1.12 }, '@안전한': { body: 'JW', dye: '#1f2026', c: ['#d8452e', '#ffe27a', '#23262f'], size: 1.13 },
   '@아버지': { body: 'JW', dye: '#9aa0ab', c: ['#5b6675', '#dfe6ee', '#39404d'], size: 1.08 }, '@스카우트': { body: 'KIRA', dye: '#5c4a3a', c: ['#22262f', '#d9dfe8', '#22262f'], size: 1.08 }, '@분식집 이모': { body: 'KIRA', dye: '#6a3a2a', c: ['#ff7f9a', '#fff0f3', '#5a4a6a'], size: .98 }
 });
 // ---- 장면 ----
@@ -46,6 +46,7 @@ let v = null; const hold = (C, n, who, bone, dy, rot) => { const p = C[who], g =
 
 // ---- 이야기 ----
 // ['?', 질문, [{ t: 고르는 말, s: 오르는 능력치 번호, l: 이어지는 대사 }]]. after = 이 경기를 마치면 열림, goal = [종류, 횟수]
+Object.assign(FB.MEMKIT, { CAM, hold: (...a) => hold(...a), table, seats, loop, kickLoop, A2 });
 FB.TALES = {
   BY: { name: '왼발의 주인', nick: '골목의 왼발', item: ['다시 쓴 심사지', 0], ch: [
     { after: 4, name: '벽 앞의 꼬마', goal: ['goal', 3], pre: [['#', 'bKid'], ['', '목요일 저녁, 골목 풋살장. 벽에 대고 혼자 공을 차는 꼬마가 있습니다.'], ['@민준', '아이참... 또 빗나갔네.'], ['BY', '왼발잡이야? 방금 발목 좋았는데.'], ['@민준', '축구 교실에서는 오른발로 차래요. 왼발만 쓰면 시합에 못 나간대요.'], ['BY', '...그 말, 나도 참 많이 들었어.'],
@@ -132,7 +133,7 @@ const of0 = FB.statOf; FB.statOf = (k, i) => of0(k, i) + FB.taleAdd(k, i);
 FB.nick = k => (st(k).c > 2 ? FB.TALES[k].nick : '');
 // 경기 기록: 이벤트를 듣고 선수별로 센다. 경기를 끝까지 마쳐야 쌓인다
 FB.taleLog = () => {
-  const L = {}, add = (p, m) => { if (p && p.side === 'us') { L[p.slot] = L[p.slot] || {}; L[p.slot][m] = (L[p.slot][m] || 0) + 1; } }; let last = null;
+  const L = {}, add = (p, m) => { if (!p) return; const s = p.side === 'us' ? p.slot : '@' + p.slot; L[s] = L[s] || {}; L[s][m] = (L[s][m] || 0) + 1; }; let last = null;
   return { L, on(t, d) {
     if (d && /^(trickok|goal)$/.test(t) && !d.own) add(d.p, 'atk'); if (t === 'pass') last = { p: d.p, q: d.q }; else if (t === 'passok') { if (last && last.p.side === d.p.side && last.p !== d.p) { add(last.p, 'pass'); last.q = d.p; } } else if (t === 'cut') { add(d.p, 'steal'); last = null; } else if (t === 'steal' || t === 'block') { add(d.p, 'steal'); last = null; }
     else if (t === 'trickok') add(d.p, 'trick'); else if (t === 'shot') add(d.p, 'shot'); else if (t === 'save') add(d.p, 'save'); else if (t === 'goal') { if (!d.own) { add(d.p, 'goal'); if (last && last.q === d.p && last.p !== d.p) { add(last.p, 'assist'); add(last.p, 'atk'); } } last = null; }

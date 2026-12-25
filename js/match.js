@@ -9,8 +9,9 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // cfg: {tactic, plan(운영), stats:{slot:[5]}, opp:{ovr, plan, named:{slot:{name,skill,ult}}}, idx, mode:'choice'|'direct', half(초), equip}
 FB.createMatch = cfg => {
+  const RU = cfg.rule || {}; // 라이벌전 특별 규칙(js/rival.js): first 먼저 넣기 · behind 뒤진 채 시작 · storm 게이지 두 배 · link 이어서 넣으면 2점 · far 멀리서 넣으면 2점
   const M = {
-    cfg, t: 0, phase: 'intro', pt: 0, half: 1, clock: cfg.half, score: [0, 0], golden: false, ctrl: null, gauge: cfg.gauge || 40, opG: 0, chrono: 0, buf: null, chain: null,
+    cfg, t: 0, phase: 'intro', pt: 0, half: 1, clock: cfg.half, score: [0, RU.behind || 0], link: 0, lkS: '', golden: false, ctrl: null, gauge: cfg.gauge || 40, opG: RU.storm ? 45 : 0, chrono: 0, buf: null, chain: null,
     input: { x: 0, z: 0, press: false }, choice: null, sinceChoice: 0, saveQ: null, swT: -9, poss: [0, 0], freeze: 0, comboUsed: false,
     st: { shots: [0, 0], tricks: 0, steals: 0, ults: 0, ultgoals: 0, perfects: 0, passes: 0, saves: 0, by: {}, gk: { us: { sweep: 0, build: 0, thr: 0 }, op: { sweep: 0, build: 0, thr: 0 } } }, ev: [], on: () => {}
   };
@@ -49,7 +50,7 @@ FB.createMatch = cfg => {
   M.nm = p => (p.side === 'us' ? FB.nameOf(p.slot) : p.named ? p.named.name : '상대 ' + FB.SQUAD[p.slot].pos);
   const UL = cfg.ults || Object.fromEntries(FB.SLOTS.map(k => [k, { k: FB.SQUAD[k].ult, alt: null, st: 1 }])), perk = (p, v) => p.side === 'us' && !!cfg.perks && cfg.perks[p.slot] === v; // 선수 성장: 필살기 종류·단계, 성장 방향의 특기
   M.eagleCost = [50, 45, 40][UL.JAY.st - 1];
-  const gauge = n => { M.gauge = clamp(M.gauge + n * (1 + K.us.gauge), 0, 100); };
+  const gauge = n => { M.gauge = clamp(M.gauge + n * (1 + K.us.gauge) * (RU.storm ? 1.9 : 1), 0, 100); };
   replan(1);
   const direct = () => cfg.mode === 'direct' && !cfg.auto;
 
@@ -61,10 +62,12 @@ FB.createMatch = cfg => {
     const foes = out(other(p.side)); let g = null, bs = 0; for (const q of out(p.side)) { if (!able(q)) continue; const up = (q.z - p.z) * p.dir; if (up < 9 || dist(p, q) > 25) continue; const n = foes.filter(f => able(f) && (f.z - q.z) * p.dir > .3 && Math.abs(f.x - q.x) < 6).length, f = near(foes, q), s = up * .1 - n * .8 + Math.min(2.5, f ? dist(f, q) : 3) * .5; if (s > bs + .6) { bs = s; g = q; } } return g; };
   const solo = c => { const s = other(c.side), gz = ownZ(gkOf(s)), dz = Math.abs(c.z - gz); return !out(s).some(q => able(q) && Math.abs(q.z - gz) < dz - .2 && Math.abs(q.x - c.x * Math.abs(q.z - gz) / (dz || 1)) < 1.5); }; // 수비를 다 벗겨 냈나
   const hands = p => p.gk && !p.fly && !p.feet; // 골레이로가 손으로 볼을 든 상태. 백패스는 발로만 다룬다
+  const two = (s, d) => !!(RU.far && d >= RU.far || RU.link && M.lkS === s && M.link >= RU.link); M.two = two; // 이 자리에서 넣으면 2점인가
   function release(p) { b.owner = null; b.last = p; b.lastT = M.t; b.curve = 0; b.shot = null; b.pass = null; }
   function give(p) {
+    if (M.lkS !== p.side) { M.lkS = p.side; M.link = 0; }
     const prev = b.owner, ps = b.pass, by = b.y, sh0 = b.shot; b.owner = p; b.shot = null; b.loose = null; p.wind = null; b.vx = b.vy = b.vz = 0; b.curve = 0;
-    if (b.pass) { const from = b.pass.from; if (from.side === p.side && from !== p) { if (p.side === 'us') { M.st.passes++; gauge(from.slot === 'KIRA' && perk(from, 'a') || p.slot === 'KIRA' && perk(p, 'a') ? 7 : 4); if (p.slot === 'BY' && perk(p, 'b') || /JW|JAY/.test(from.slot) && perk(from, 'b')) { p.burst = Math.max(p.burst, .9); } } emit('passok', { p }); } else if (from.side !== p.side) { emit('cut', { p }); if (p.side === 'us') { M.st.steals++; gauge(12); } } b.pass = null; }
+    if (b.pass) { const from = b.pass.from; if (from.side === p.side && from !== p) { M.link++; if (p.side === 'us') { M.st.passes++; gauge(from.slot === 'KIRA' && perk(from, 'a') || p.slot === 'KIRA' && perk(p, 'a') ? 7 : 4); if (p.slot === 'BY' && perk(p, 'b') || /JW|JAY/.test(from.slot) && perk(from, 'b')) { p.burst = Math.max(p.burst, .9); } } emit('passok', { p }); } else if (from.side !== p.side) { emit('cut', { p }); if (p.side === 'us') { M.st.steals++; gauge(12); } } b.pass = null; }
     if (M.gkU) M.gkU[other(p.side)] = 0; if (p.gk) p.feet = !!(ps && ps.from.side === p.side) || gkOff(p) > 6.2; if (p.gk && !p.fly && !prev && b.last && b.last.side !== p.side && !sh0 && gkOff(p) > 3.2) { M.st.gk[p.side].sweep++; emit('word', { p, text: '뒷공간 차단', good: p.side === 'us' ? 1 : 0 }); } if (p.gk && p.side === 'us' && direct()) p.hold = 4; else if (p.gk) p.hold = p.fly ? .45 : p.feet ? 1.7 : clamp(.9 - (p.s[2] - 70) * .014, .45, 1.05); p.think = .35; p.drib = 0; if (prev ? prev.side !== p.side : b.last && b.last.side !== p.side) { M.brk[p.side] = M.t + 3 + K[p.side].brk; M.lostT[other(p.side)] = M.t + 3; if (PL[p.side].atk === 'fast' && M.phase === 'play') { p.think = .12; M.P.forEach(q => { if (q.side === p.side) q.tgt = null; }); } }
     if (p.side === 'us') { M.ctrl = p; if (!prev || prev.side !== 'us') M.sinceChoice = .9; } else if (!prev || prev.side !== 'op') M.sinceChoice = 0;
     if (ps && ps.from.side === p.side && p === ps.to && p.side === 'us') {
@@ -314,7 +317,7 @@ FB.createMatch = cfg => {
     const pas = (m, name = '패스', sub) => opt('pass', name, sub || `${nmm(m)}에게 연결`, passP(m), '안전', 'pass', [pt(p), pt(m)], ok => pass(p, m, { safe: ok, cut: !ok }), m);
     const onetwo = m => opt('onetwo', '원투 패스', `${nmm(m)}에게 주고 뒷공간으로`, passP(m, 80), '보통', 'pass', [pt(p), pt(m), { x: p.x, z: clamp(p.z + p.dir * 6.5, -L + 3, L - 3) }], ok => pass(p, m, { safe: true, wall: p, wok: ok, wside: Math.sign(p.x - (f ? f.x : 0)) || 1 }), m);
     const thr = m => opt('through', '킬패스', `${nmm(m)}의 뒷공간으로 띄운다`, 66 + sk(p, 2, .9) - dist(p, m) * .8 - (near(foes, m) ? clamp(2 - dist(near(foes, m), m), 0, 2) * 6 : 0), '보통', 'cross', [pt(p), { x: m.x, z: clamp(m.z + p.dir * 3.5, -L + 2, L - 2) }], ok => pass(p, m, { lob: true, safe: ok, cut: !ok }), m);
-    const sh = (style, name, sub, add, risk) => opt('shoot-' + style, name, sub, shotPct(p, f, d) + add, risk, style === 'power' ? 'super' : 'kick', [pt(p), goalPt(p, gk.x > 0 ? -1 : 1)], ok => fire(p, ok, style));
+    const sh = (style, name, sub, add, risk) => opt('shoot-' + style, name, sub + (two('us', d) ? ' · 2점' : ''), shotPct(p, f, d) + add, risk, style === 'power' ? 'super' : 'kick', [pt(p), goalPt(p, gk.x > 0 ? -1 : 1)], ok => fire(p, ok, style));
     const recycle = m => opt('back', '뒤로 돌리기', `${nmm(m)}과 다시 만들어 간다`.replace(/(\S+)과 /, (_, w) => w + FB.josa(w, '와') + ' '), 95 - laneBlock(p, m, foes) * 8, '안전', 'pass', [pt(p), pt(m)], ok => { pass(p, m, { safe: ok, cut: !ok }); gauge(4); }, m);
     const go = (name, sub, tx, base, m) => opt('carry', name, sub, base + sk(p, 1, .7), m ? '보통' : '안전', 'run', [pt(p), { x: tx, z: clamp(p.z + p.dir * 6, -L + 4, L - 4) }], ok => { p.keep = { x: tx, z: p.dir * (L - 5), t: M.t + (m ? 1.6 : 1.1), ok, pass: m }; p.burst = .6; });
     const line = (...a) => pick(a);
@@ -467,9 +470,9 @@ FB.createMatch = cfg => {
       if (!us && p.named && p.named.ult && M.opG >= 100 && dg < (p.named.ult === 'meteor' ? 14 : 20)) { M.opG = 0; emit('opult', { p, go: () => { if (b.owner !== p) return; if (p.named.ult === 'phantom') { p.phantom = 2.4; p.burst = 2.4; p.safe = 2.4; } else if (p.named.ult === 'chrono') { out('us').forEach(q => { q.slow = 2.2; }); const q = out('op').filter(k => k !== p && able(k)).sort((x, y) => y.z - x.z)[0]; if (q) { pass(p, q, { lob: true, safe: true }); q.boost = 4; q.burst = 1.6; } } else { shoot(p, { power: .85, perfect: true, boost: true, op: true, quick: true }); } } }); return [0, 0]; }
       const ang = Math.abs(p.x) / Math.max(1, Math.abs(gz - p.z)), bk = breaking(p.side), piv = A === 'pivo' && p.slot === 'BY';
       if (exposed(gkOf(other(p.side)), dg) && dg < 25 && R() < .5) { shoot(p, { power: .8, ax: (R() - .5) * .8 }); return [0, 0]; }
-      if (dg < (Z.shoot === 'early' ? 14.5 : 12) && ang < 1.3 && !p.slow && R() < ace * (dg < 6 ? 1 : dg < 7 ? (ez < 1 ? .85 : 1) : ez) * (dg < 7 ? .75 : dg < 9.5 ? (A === 'poss' ? .42 : piv ? .4 : .36) : A === 'poss' ? .09 : bk ? .16 : .1) * (df > 1.4 ? 1.2 : piv ? .85 : .65) * (.6 + sk)) { shoot(p, { power: R() < sk * .7 ? .8 : .45 + R() * .5, ax: (R() < .5 ? -1 : 1) * (.55 + R() * .4) }); return [0, 0]; }
+      if (dg < (Z.shoot === 'early' || RU.far ? 14.5 : 12) && ang < 1.3 && !p.slow && R() < ace * (two(p.side, dg) ? (RU.far && dg >= RU.far ? 2.2 : 1.3) : 1) * (dg < 6 ? 1 : dg < 7 ? (ez < 1 ? .85 : 1) : ez) * (dg < 7 ? .75 : dg < 9.5 ? (A === 'poss' ? .42 : piv ? .4 : .36) : A === 'poss' ? .09 : bk ? .16 : .1) * (df > 1.4 ? 1.2 : piv ? .85 : .65) * (.6 + sk)) { shoot(p, { power: R() < sk * .7 ? .8 : .45 + R() * .5, ax: (R() < .5 ? -1 : 1) * (.55 + R() * .4) }); return [0, 0]; }
       if (df < 2 && p.cd <= 0 && R() < sk * (piv ? .4 : A === 'poss' ? .24 : .34)) { trick(p, us ? cfg.equip[p.slot] : ['step', 'sole', 'croq', 'vturn'][R() * 4 | 0]); if (p.trick) return [0, 0]; }
-      if ((df < 2.4 && R() < (A === 'poss' ? .52 : .4)) || R() < (A === 'poss' ? .11 : bk ? .1 : A === 'pivo' && p.slot !== 'BY' ? .1 : .06) * (Z.tempo === 'fast' ? 1.7 : 1) * (p.slot === 'KIRA' && Z.rKIRA === 'play' ? 1.6 : 1) || (p.wantPass && R() < .7)) { const q = receiver(p, 0, 0); p.wantPass = false; if (q) { pass(p, q, { lob: laneBlock(p, q, foes) > .7 && R() < .5 }); return [0, 0]; } }
+      if ((df < 2.4 && R() < (A === 'poss' ? .52 : .4)) || (RU.link && M.link < RU.link && dg > 8 && R() < .1) || R() < (A === 'poss' ? .11 : bk ? .1 : A === 'pivo' && p.slot !== 'BY' ? .1 : .06) * (Z.tempo === 'fast' ? 1.7 : 1) * (p.slot === 'KIRA' && Z.rKIRA === 'play' ? 1.6 : 1) || (p.wantPass && R() < .7)) { const q = receiver(p, 0, 0); p.wantPass = false; if (q) { pass(p, q, { lob: laneBlock(p, q, foes) > .7 && R() < .5 }); return [0, 0]; } }
     }
     let wing = us && dg > 8.5 && (p.slot === 'KIRA' || p.slot === 'HY') ? (p.slot === 'KIRA' ? -1 : 1) : 0, ro = PL[p.side]['r' + p.slot], wd = ro === 'in' || ro === 'play' ? 2.4 : ro === 'wide' ? 7.4 : { narrow: 4, mid: 6.6, wide: 7.4 }[PL[p.side].width], ax = wing ? (wing * wd - p.x) * 1.2 : -p.x * .5 + Math.sin(M.t * 1.3 + p.seed) * 2.6, az = gz - p.z; const m = hyp(ax, az) || 1; ax /= m; az /= m;
     if (f && df < 3) { const w = (3 - df) / 3, ex = (p.x - f.x) / df, ez = (p.z - f.z) / df; ax += ex * w * 1.5; az += ez * w * .7; }
@@ -519,7 +522,7 @@ FB.createMatch = cfg => {
     const play = M.phase === 'play';
     if (play) {
       if (M.shout && (M.shout.t -= dt) <= 0) { M.shout = null; M.shoutCd = FB.SHOUT_CD; replan(1); } else if (M.shoutCd > 0) M.shoutCd -= dt;
-      gauge(dt * 1.7); M.opG = Math.min(100, M.opG + dt * (1.6 + diff * 2.6)); if (M.chrono > 0) M.chrono -= dt;
+      gauge(dt * 1.7); M.opG = Math.min(100, M.opG + dt * (1.6 + diff * 2.6) * (RU.storm ? 1.9 : 1)); if (M.chrono > 0) M.chrono -= dt;
       if (b.owner) M.poss[b.owner.side === 'us' ? 0 : 1] += dt;
       if (!M.golden && !b.shot && !M.choice && (M.clock -= dt) <= 0) { M.clock = 0; return halfEnd(); }
       autoSwitch(); if (cfg.mode === 'choice') choices(dt); autoUlt(dt);
@@ -689,17 +692,17 @@ FB.createMatch = cfg => {
       p.h = p.dir > 0 ? 0 : Math.PI;
     }
     const k = M.find(side, 'BY'), m = M.find(side, 'KIRA'); k.x = 0; k.z = -k.dir * .5; m.x = -2.8 * -m.dir; m.z = -m.dir * 1.6;
-    Object.assign(b, { x: 0, y: .2, z: 0, vx: 0, vy: 0, vz: 0, shot: null, pass: null, dead: false, last: null, curve: 0, owner: null }); give(k); M.sinceChoice = .4; M.chrono = 0; M.choice = null; M.saveQ = null;
+    M.lkS = ''; M.link = 0; Object.assign(b, { x: 0, y: .2, z: 0, vx: 0, vy: 0, vz: 0, shot: null, pass: null, dead: false, last: null, curve: 0, owner: null }); give(k); M.sinceChoice = .4; M.chrono = 0; M.choice = null; M.saveQ = null;
     if (side === 'op') M.ctrl = M.find('us', 'BY');
   }
   M.kickoff = side => { replan(); place(side); setPhase('ready'); emit('kickoff', { side }); };
   M.place = place;
   function goal(side) {
     const s = b.shot, p = s ? s.by : b.last || M.find(side, 'BY'), own = p.side !== side; b.dead = true; b.shot = null; M.saveQ = null; M.choice = null;
-    M.score[side === 'us' ? 0 : 1]++; if (side === 'us') { if (!own) M.st.by[p.slot] = (M.st.by[p.slot] || 0) + 1; if (s && s.super) M.st.ultgoals++; if (s && s.perfect) M.st.perfects++; } else gauge(20);
-    M.scorer = own ? near(out(side), b) : p; setPhase('goal'); emit('goal', { side, p, own, super: !!(s && s.super), perfect: !!(s && s.perfect) });
+    const pts = !own && two(side, s ? s.d : 0) ? 2 : 1; M.score[side === 'us' ? 0 : 1] += pts; if (side === 'us') { if (!own) M.st.by[p.slot] = (M.st.by[p.slot] || 0) + 1; if (s && s.super) M.st.ultgoals++; if (s && s.perfect) M.st.perfects++; } else gauge(20);
+    M.scorer = own ? near(out(side), b) : p; setPhase('goal'); emit('goal', { side, p, own, pts, why: pts > 1 ? (RU.far && s && s.d >= RU.far ? '먼 거리' : '연결') : '', super: !!(s && s.super), perfect: !!(s && s.perfect) });
   }
-  M.afterGoal = side => { if (M.golden) return finish(); M.kickoff(other(side)); };
+  M.afterGoal = side => { if (M.golden || RU.first && Math.max(...M.score) >= RU.first) return finish(); M.kickoff(other(side)); };
   function halfEnd() {
     M.choice = null;
     if (M.half === 1) { setPhase('half'); emit('half', {}); }
