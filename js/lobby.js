@@ -3,7 +3,7 @@
 const FB = window.FB, T = THREE, { lerp, clamp, smooth, canvas: cv } = FB, R = Math.random;
 FB.createLobby = V => {
   const Lb = { on: false, kind: '', slot: null, spin: 0, drag: 0, jobs: [] }; let heroes = [], t = 0, act = null, at = 0, cam = [0, 1, 5, 0, 1, 0, 40], want = cam.slice(), venue = '';
-  const mk = (slot, o) => { const p = V.addPlayer({ ...FB.usLook(slot, o && o.kit), own: true, hi: true, scale: 1.08 }); p.slot = slot; p.face({ 23: 0 }); return p; };
+  const mk = (slot, o) => { const p = V.addPlayer({ ...(o && o.cas ? FB.casual(slot) : FB.usLook(slot, o && o.kit)), own: true, hi: true, scale: 1.08 }); p.slot = slot; p.face({ 23: 0 }); return p; };
   const drop = p => V.dropPlayer(p);
   let ball = null;
   Lb.show = (kind, o = {}) => { // kind: title | lobby | squad | shop
@@ -14,7 +14,7 @@ FB.createLobby = V => {
     else if (kind === 'vn') { heroes.forEach(drop); heroes = []; Lb.key = ''; ball.position.y = -9; want = [-5, 1.6, 8, 2, 2.2, -8, 50]; }
     else { Lb.hero(o.slot || Lb.slot || FB.save.captain, o); want = kind === 'lobby' ? [0, 1.0, 4.7, 0, .72, 0, 42] : kind === 'squad' ? [0, 1.05, 5, 0, .86, 0, 42] : [0, 1.05, 5.7, 0, .16, 0, 42]; if (!cam[6]) cam = want.slice(); }
   };
-  Lb.hero = (slot, o) => { const key = slot + (o && o.kit || (FB.nat ? 'nat' : FB.save.kit)) + FB.nameOf(slot); if (Lb.key !== key || !heroes.length || heroes.length > 1) { heroes.forEach(drop); heroes = [mk(slot, o)]; heroes[0].px = heroes[0].pz = 0; heroes[0].ph0 = 0; Lb.key = key; } if (Lb.slot !== slot) { Lb.spin = -1.2; act = null; } Lb.slot = slot; };
+  Lb.hero = (slot, o) => { if (Lb.kind === 'lobby' && (FB.save.cas || {})[slot]) o = { ...o, cas: 1 }; const key = (o && o.cas ? 'c' : '') + slot + (o && o.kit || (FB.nat ? 'nat' : FB.save.kit)) + FB.nameOf(slot); if (Lb.key !== key || !heroes.length || heroes.length > 1) { heroes.forEach(drop); heroes = [mk(slot, o)]; heroes[0].px = heroes[0].pz = 0; heroes[0].ph0 = 0; Lb.key = key; } if (Lb.slot !== slot) { Lb.spin = -1.2; act = null; } Lb.slot = slot; };
   Lb.react = name => { act = name || ['fist', 'mars', 'elas', 'step', 'super'][R() * 5 | 0]; at = 0; Lb.spin = 0; const p = heroes[0]; if (p) p.face({ 3: act === 'fist' ? 1 : 0, 2: act === 'fist' ? 0 : .7, 23: act === 'fist' ? .4 : 0 }); };
   Lb.ball = id => { V.scene.remove(ball); ball = FB.makeBall(FB.BALLS[id || FB.save.ball]); V.scene.add(ball); ball.position.set(.38, .2, .3); };
   Lb.stop = () => { Lb.on = false; V.custom = null; heroes = []; Lb.key = ''; Lb.kind = ''; if (ball) { V.scene.remove(ball); ball = null; } venue = ''; cam = [0, 1, 5, 0, 1, 0, 0]; };
