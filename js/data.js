@@ -16,31 +16,31 @@ FB.SQUAD = {
     name: '차영민', num: 9, pos: '피보', role: '스트라이커', color: '#ff5a1f', dark: '#7a1406', aura: '#ff7a2a', hair: '#b3323a', hairL: '#dd6468', style: 'spiky', skin: '#f3cfb2',
     base: [78, 70, 62, 52, 68], ult: 'meteor', skill: '메테오 임팩트 슛', skillTip: '불타는 강슛. 골키퍼까지 밀어내며 골문에 꽂힌다.',
     bio: '178cm · 왼발잡이 · 슬림한 잔근육의 골잡이', goal: '내 왼발이 답이다!', def: '앞에서부터 막는다!',
-    lines: ['마무리는 내 왼발에 맡겨!', '오늘도 골망 한번 찢어 볼까?', '패스만 줘. 나머지는 내가 할게.']
+    lines: ['마무리는 내 왼발에 맡겨!', '오늘도 골망 한번 찢어 볼까?', '패스만 줘. 나머지는 내가 할게.', '벽에 적은 우리 이름, 아직 보여?', '스무 해 전에도 여기서 공 찼는데.']
   },
   HY: {
     name: '이기범', num: 11, pos: '아라', role: '스피드 윙어', color: '#f5b800', dark: '#6b4300', aura: '#ffe14a', hair: '#23262f', hairL: '#4b515f', style: 'messy', goggles: true, skin: '#f1ccab',
     base: [66, 82, 64, 56, 74], ult: 'phantom', skill: '라이트닝 팬텀 돌파', skillTip: '몇 초 동안 번개처럼 질주. 부딪힌 수비수는 나가떨어진다.',
     bio: '182cm · 오른발잡이 · 날렵한 체형', goal: '번개보다 빠르게!', def: '내 스피드에선 못 도망쳐!',
-    lines: ['누구도 나를 못 따라와!', '몸은 다 풀렸어. 언제 시작해?', '측면은 내 전용 도로야.']
+    lines: ['누구도 나를 못 따라와!', '몸은 다 풀렸어. 언제 시작해?', '측면은 내 전용 도로야.', '혼자 뛰는 것보다 백 배는 재밌어.', '꼴찌가 떡볶이 사기, 아직 유효해.']
   },
   KIRA: {
     name: '조찬영', num: 10, pos: '아라', role: '빌드업 윙어', color: '#22a7f0', dark: '#0a2f6b', aura: '#59d0ff', hair: '#c3c8d2', hairL: '#f6f8fc', style: 'fluffy', skin: '#f3dcc6',
     base: [66, 72, 80, 56, 76], ult: 'chrono', skill: '크로노 빌드업', skillTip: '시간의 흐름을 늦춰 상대 전원이 느려진다.',
     bio: '177cm · 균형 잡힌 민첩 체형 · 패스 마스터', goal: '전부 계산대로야.', def: '그 패스, 읽었어.',
-    lines: ['세 수 앞까지 다 보여.', '리듬만 맞추면 이길 수 있어.', '빈 공간은 내가 만들게.']
+    lines: ['세 수 앞까지 다 보여.', '리듬만 맞추면 이길 수 있어.', '빈 공간은 내가 만들게.', '멀리 갔다 와 보니 여기가 제일 좋더라.', '틀려도 돼. 떡볶이만 사면 되니까.']
   },
   JW: {
     name: '박재원', num: 8, pos: '픽소', role: '수비·빌드업', color: '#12b76a', dark: '#064a35', aura: '#4dffb0', hair: '#20232c', hairL: '#474e5e', style: 'short', skin: '#f6d9bc',
     base: [60, 64, 76, 80, 60], ult: 'arctic', skill: '아크틱 월', skillTip: '주변 상대를 얼려 버리고 볼을 되찾아 온다.',
     bio: '182cm · 단단한 체형 · 롱패스와 경기 조율', goal: '롱패스만 있는 줄 알았지?', def: '여긴 내 구역이야!',
-    lines: ['뒤는 걱정 말고 올라가.', '긴장 풀어. 내가 있잖아.', '한 골 먹으면 두 골 넣자.']
+    lines: ['뒤는 걱정 말고 올라가.', '긴장 풀어. 내가 있잖아.', '한 골 먹으면 두 골 넣자.', '꼬마 때 약속, 까먹기 없기랬지.', '새벽 일 끝나고 바로 왔어. 뛰자.']
   },
   JAY: {
     name: '노용진', num: 1, pos: '골레이로', role: '골키퍼', color: '#9b5cff', dark: '#32106e', aura: '#b98aff', hair: '#1b2f5e', hairL: '#2f4d8c', style: 'helmet', glove: true, skin: '#eecb9f',
     base: [60, 66, 70, 82, 58], ult: 'eagle', skill: '이글 아이 세이브', skillTip: '상대 슛 순간 세이브 버튼을 누르면 무조건 막아 낸다.',
     bio: '189cm · 긴 팔다리 · 반사신경과 롱스로', goal: '골레이로도 골 넣는다고!', def: '이글 아이는 못 속여!',
-    lines: ['골문은 내가 지킨다.', '한 골도 허락하지 않아.', '뒤에서 다 보고 있다. 가자!']
+    lines: ['골문은 내가 지킨다.', '한 골도 허락하지 않아.', '뒤에서 다 보고 있다. 가자!', '다섯 명이어야 하잖아, 우리.', '이제 눈 안 감아. 거의.']
   }
 };
 
@@ -120,7 +120,7 @@ FB.DUELS = [
   [{ form: 'box' }, { atk: 'fast' }, 1, '뒤에 둘이 남는 박스 대형이 역습을 막는다'],
   [{ form: 'power' }, { atk: 'fast' }, -1, '파워 어택은 뒤에 한 명만 남아 역습에 약하다']
 ];
-FB.LEVEL = { line: { high: .2, mid: -.3, low: 2.6 }, atk: { free: .4, poss: -3.1, fast: .9, pivo: 1.8 } }; // 어느 운영도 그 자체로 이득이 되지 않게 맞춘 값(시뮬레이션으로 정함)
+FB.LEVEL = { line: { high: .2, mid: -.3, low: 2.6 }, atk: { free: .4, poss: -3.1, fast: .9, pivo: 1.8 }, form: { diamond: [0, 0], box: [1.2, 1.1], rot: [.6, 1.9], power: [-.2, 0] } }; // 어느 운영도 그 자체로 이득이 되지 않게 맞춘 값(시뮬레이션으로 정함)
 FB.OPFORM = { low: 'box', poss: 'rot' }; // 상대 팀이 운영에 맞춰 쓰는 대형 (나머지는 다이아몬드)
 FB.duel = (d, df, a, af) => { // 수비 쪽 운영·대형 ↔ 공격 쪽 운영·대형. s > 0 이면 수비가 유리
   const D = { line: d.line, mark: d.mark, form: df }, A = { atk: a.atk, form: af }, ok = (c, q) => Object.keys(c).every(k => c[k] === q[k]), L = FB.DUELS.filter(r => ok(r[0], D) && ok(r[1], A)); return { s: L.reduce((n, r) => n + r[2], 0), why: L.map(r => [r[2], r[3]]) };
@@ -211,7 +211,7 @@ const fresh = () => ({
   v: 2, coins: 500, xp: 0, next: 0, stars: {}, seen: {}, team: '우리동네 파이브', country: '대한민국', region: '서울', captain: 'JW', names: {},
   lv: Object.fromEntries(FB.SLOTS.map(k => [k, [0, 0, 0, 0, 0]])),
   tricks: ['step'], equip: Object.fromEntries(FB.SLOTS.map(k => [k, 'step'])),
-  kits: ['navy'], kit: 'navy', balls: ['classic'], ball: 'classic', celebs: ['fist'], celeb: 'fist', tactic: 'diamond', plan: { line: 'mid', mark: 'mix', atk: 'free', power: 'off' }, res: {}, v5: 1,
+  mem: {}, kits: ['navy'], kit: 'navy', balls: ['classic'], ball: 'classic', celebs: ['fist'], celeb: 'fist', tactic: 'diamond', plan: { line: 'mid', mark: 'mix', atk: 'free', power: 'off' }, res: {}, v5: 1,
   rec: { goals: 0, wins: 0, losses: 0, tricks: 0, steals: 0, passes: 0, ults: 0, games: 0, by: {} }, claimed: {}, tut: false, champ: false, best: 0,
   opt: { bgm: 0.6, sfx: 0.9, vib: true, q: 'high', len: 60, auto: false, fast: false }
 });

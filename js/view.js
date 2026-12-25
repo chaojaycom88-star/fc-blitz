@@ -98,7 +98,7 @@ FB.createView = canvas => {
     const s3 = Math.hypot(b.vx, b.vy || 0, b.vz), on = !b.owner && s3 > 7; th.unshift([b.x, b.y, b.z, on ? clamp((s3 - 6) / 14, .15, 1) : 0]); if (th.length > TN) th.pop(); v2.copy(cam.position);
     for (let i = 0; i < TN; i++) { const h = th[i] || th[th.length - 1], n = th[Math.min(i + 1, th.length - 1)]; v1.set(h[0] - n[0], h[1] - n[1], h[2] - n[2]); v3.set(v2.x - h[0], v2.y - h[1], v2.z - h[2]); v1.cross(v3).normalize().multiplyScalar(.17 * (1 - i / TN)); tp.set([h[0] + v1.x, h[1] + v1.y, h[2] + v1.z, h[0] - v1.x, h[1] - v1.y, h[2] - v1.z], i * 6); ta[i * 2] = ta[i * 2 + 1] = h[3] * (1 - i / TN) * .8; } tg.attributes.position.needsUpdate = tg.attributes.a.needsUpdate = true;
   }
-  const FXC = { meteor: ['#ff5a1f', '#ffb52e', '#fff0a0'], phantom: ['#ffe14a', '#fff7c0', '#8ad8ff'], chrono: ['#59d0ff', '#c0f0ff'], arctic: ['#aef0ff', '#ffffff', '#59b8ff'], eagle: ['#b98aff', '#ffd54a'] };
+  const FXC = { meteor: ['#ff5a1f', '#ffb52e', '#fff0a0'], phantom: ['#ffe14a', '#fff7c0', '#8ad8ff'], chrono: ['#59d0ff', '#c0f0ff'], arctic: ['#aef0ff', '#ffffff', '#59b8ff'], eagle: ['#b98aff', '#ffd54a'], blaze: ['#ff3d7a', '#ff9a2a', '#fff0a8'], bolt: ['#ffe23a', '#8ac4ff', '#ffffff'], route: ['#7dffce', '#59c8ff', '#ffffff'], cannon: ['#8fe6ff', '#ffffff', '#5b8cff'], wing: ['#ffd75a', '#c08aff', '#ffffff'], thunder: ['#ffe14a', '#ff5a1f', '#ffffff'], time: ['#7de3ff', '#7a7dff', '#ffffff'], zero: ['#b9f4ff', '#ffffff', '#7f95ff'] };
   V.FXC = FXC;
   function fx(dt) {
     const M = V.M, b = M.ball; rings.forEach(m => { if (m.life > 0) { m.life -= dt; const u = 1 - m.life / m.L; m.scale.setScalar(m.size * (.2 + .8 * Math.sqrt(u))); m.material.opacity = 1 - u; m.visible = m.life > 0; } });

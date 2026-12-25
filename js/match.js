@@ -10,16 +10,24 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // cfg: {tactic, plan(운영), stats:{slot:[5]}, opp:{ovr, plan, named:{slot:{name,skill,ult}}}, idx, mode:'choice'|'direct', half(초), equip}
 FB.createMatch = cfg => {
   const M = {
-    cfg, t: 0, phase: 'intro', pt: 0, half: 1, clock: cfg.half, score: [0, 0], golden: false, ctrl: null, gauge: 40, opG: 0, chrono: 0, buf: null, chain: null,
-    input: { x: 0, z: 0, press: false }, choice: null, sinceChoice: 0, saveQ: null, swT: -9, poss: [0, 0], freeze: 0,
+    cfg, t: 0, phase: 'intro', pt: 0, half: 1, clock: cfg.half, score: [0, 0], golden: false, ctrl: null, gauge: cfg.gauge || 40, opG: 0, chrono: 0, buf: null, chain: null,
+    input: { x: 0, z: 0, press: false }, choice: null, sinceChoice: 0, saveQ: null, swT: -9, poss: [0, 0], freeze: 0, comboUsed: false,
     st: { shots: [0, 0], tricks: 0, steals: 0, ults: 0, ultgoals: 0, perfects: 0, passes: 0, saves: 0, by: {} }, ev: [], on: () => {}
   };
-  const diff = Math.min(1, cfg.idx / 23), PL = { us: FB.planOf(cfg.plan), op: FB.planOf(cfg.opp.plan) };
+  const diff = Math.min(1, cfg.idx / 23), PL = { us: FB.planOf(cfg.plan), op: FB.planOf(cfg.opp.plan) }, K0 = FB.boostOf({}, '', null), K = { us: K0, op: K0 };
   M.plan = PL; M.brk = { us: -9, op: -9 }; // brk: 볼을 뺏은 뒤 3초 동안의 역습
   // adv: s가 수비할 때의 상성 + 운영별 기본 보정
-  const FM = s => (s === 'us' ? cfg.tactic : cfg.opp.tactic || 'diamond'), edge = s => { const o = s === 'us' ? 'op' : 'us'; return FB.edge(PL[s], FM(s), PL[o], FM(o)); }, adv = s => { const o = s === 'us' ? 'op' : 'us'; return edge(s) + FB.LEVEL.line[PL[s].line] + FB.LEVEL.atk[PL[o].atk]; }, tired = s => (M.half > 1 && PL[s].line === 'high' ? .955 : M.half > 1 && PL[s].mark === 'zone' ? 1.015 : 1);
+  const FM = s => (s === 'us' ? M.form || cfg.tactic : cfg.opp.tactic || 'diamond'), edge = s => { const o = s === 'us' ? 'op' : 'us'; return FB.edge(PL[s], FM(s), PL[o], FM(o)); }, adv = s => { const o = s === 'us' ? 'op' : 'us'; return edge(s) + FB.LEVEL.line[PL[s].line] + FB.LEVEL.atk[PL[o].atk] + (s === 'us' ? FB.LEVEL.form[FM(s)][0] : -FB.LEVEL.form[FM(o)][1]); }, tired = s => (M.half < 2 ? 1 : (K[s].stam ? 1.01 : 1) * (K[s].stam ? 1 : (PL[s].line === 'high' ? .955 : 1) * (PL[s].press === 'hard' ? .98 : 1) * (PL[s].tempo === 'fast' ? .99 : 1)) * (PL[s].mark === 'zone' && PL[s].line !== 'high' ? 1.015 : 1)), lost = s => M.t < M.lostT[s];
   const flying = s => PL[s].power === 'on' && M.half === 2 && !M.golden && M.clock < cfg.half * .36 && M.score[s === 'us' ? 0 : 1] < M.score[s === 'us' ? 1 : 0], breaking = s => PL[s].atk === 'fast' && M.t < M.brk[s];
-  M.setPlan = (p, t) => { PL.us = FB.planOf(p); if (t) cfg.tactic = t; M.P.forEach(q => { q.tgt = null; }); }; M.flying = flying;
+  M.flying = flying; M.lostT = { us: -9, op: -9 }; M.shout = null; M.shoutCd = 0;
+  // 지금 쓰는 작전 = 감독이 짠 작전 ← 상황별 전환(후반) ← 즉석 지시
+  let plan0 = PL.us, mode0 = '';
+  const replan = quiet => {
+    const d = M.score ? M.score[0] - M.score[1] : 0, k = M.half > 1 && !M.golden && d ? (d > 0 ? 'lead' : 'behind') : '', S = k && FB.SITU[k].v[plan0[k]], on = S && S[2] ? k + plan0[k] : '', q = { ...plan0, ...(on ? S[2] : {}), ...(M.shout ? FB.SHOUT[M.shout.k].o : {}) };
+    PL.us = q; M.form = on && S[3] || cfg.tactic; K.us = FB.boostOf(q, M.form, cfg.boost); (M.P || []).forEach(p => { p.tgt = null; }); if (on !== mode0) { mode0 = on; if (on && !quiet) emit('order', { text: S[0], sub: FB.SITU[k].name }); }
+  };
+  M.setPlan = (p, t) => { plan0 = FB.planOf(p); if (t) cfg.tactic = t; mode0 = ''; replan(); }; M.bonus = () => K.us;
+  M.doShout = k => { if (M.shout || M.shoutCd > 0 || M.phase !== 'play') return false; M.shout = { k, t: FB.SHOUT_T }; replan(1); emit('shout', { k }); return true; };
   const emit = (type, d = {}) => M.on(type, d);
   const mk = (side, slot) => {
     const o = cfg.opp.ovr, s = side === 'us' ? cfg.stats[slot] : { BY: [8, 0, -6, -10, 2], HY: [-2, 8, -4, -8, 5], KIRA: [-2, 2, 8, -6, 6], JW: [-8, -3, 3, 9, -4], JAY: [-12, -7, 0, 9, -14] }[slot].map(v => v + o);
@@ -39,7 +47,10 @@ FB.createMatch = cfg => {
   M.find = (s, k) => M.P.find(p => p.side === s && p.slot === k); M.near = near; M.team = team; M.outfield = out;
   const swing = (p, a, flip, lead, fn) => { act(p, a, flip); p.at = lead; p.wind = { t: Math.max(.02, (FB.ANIMS[a].hit || .5) * p.ad - lead), fn }; }; // 다리를 휘두르고, 발이 볼에 닿는 순간 fn
   M.nm = p => (p.side === 'us' ? FB.nameOf(p.slot) : p.named ? p.named.name : '상대 ' + FB.SQUAD[p.slot].pos);
-  const gauge = n => { M.gauge = clamp(M.gauge + n, 0, 100); };
+  const UL = cfg.ults || Object.fromEntries(FB.SLOTS.map(k => [k, { k: FB.SQUAD[k].ult, alt: null, st: 1 }])), perk = (p, v) => p.side === 'us' && !!cfg.perks && cfg.perks[p.slot] === v; // 선수 성장: 필살기 종류·단계, 성장 방향의 특기
+  M.eagleCost = [50, 45, 40][UL.JAY.st - 1];
+  const gauge = n => { M.gauge = clamp(M.gauge + n * (1 + K.us.gauge), 0, 100); };
+  replan(1);
   const direct = () => cfg.mode === 'direct' && !cfg.auto;
 
   // ---- 볼 ----
@@ -47,8 +58,8 @@ FB.createMatch = cfg => {
   function release(p) { b.owner = null; b.last = p; b.lastT = M.t; b.curve = 0; b.shot = null; b.pass = null; }
   function give(p) {
     const prev = b.owner, ps = b.pass, by = b.y; b.owner = p; b.shot = null; b.loose = null; p.wind = null; b.vx = b.vy = b.vz = 0; b.curve = 0;
-    if (b.pass) { const from = b.pass.from; if (from.side === p.side && from !== p) { if (p.side === 'us') { M.st.passes++; gauge(4); } emit('passok', { p }); } else if (from.side !== p.side) { emit('cut', { p }); if (p.side === 'us') { M.st.steals++; gauge(12); } } b.pass = null; }
-    if (p.gk) p.feet = !!(ps && ps.from.side === p.side); if (p.gk && p.side === 'us' && direct()) p.hold = 4; else if (p.gk) p.hold = p.fly ? .45 : clamp(.9 - (p.s[2] - 70) * .014, .45, 1.05); p.think = .35; p.drib = 0; if (prev ? prev.side !== p.side : b.last && b.last.side !== p.side) { M.brk[p.side] = M.t + 3; if (PL[p.side].atk === 'fast' && M.phase === 'play') { p.think = .12; M.P.forEach(q => { if (q.side === p.side) q.tgt = null; }); } }
+    if (b.pass) { const from = b.pass.from; if (from.side === p.side && from !== p) { if (p.side === 'us') { M.st.passes++; gauge(from.slot === 'KIRA' && perk(from, 'a') || p.slot === 'KIRA' && perk(p, 'a') ? 7 : 4); if (p.slot === 'BY' && perk(p, 'b') || /JW|JAY/.test(from.slot) && perk(from, 'b')) { p.burst = Math.max(p.burst, .9); } } emit('passok', { p }); } else if (from.side !== p.side) { emit('cut', { p }); if (p.side === 'us') { M.st.steals++; gauge(12); } } b.pass = null; }
+    if (p.gk) p.feet = !!(ps && ps.from.side === p.side); if (p.gk && p.side === 'us' && direct()) p.hold = 4; else if (p.gk) p.hold = p.fly ? .45 : clamp(.9 - (p.s[2] - 70) * .014, .45, 1.05); p.think = .35; p.drib = 0; if (prev ? prev.side !== p.side : b.last && b.last.side !== p.side) { M.brk[p.side] = M.t + 3 + K[p.side].brk; M.lostT[other(p.side)] = M.t + 3; if (PL[p.side].atk === 'fast' && M.phase === 'play') { p.think = .12; M.P.forEach(q => { if (q.side === p.side) q.tgt = null; }); } }
     if (p.side === 'us') { M.ctrl = p; if (!prev || prev.side !== 'us') M.sinceChoice = .9; } else if (!prev || prev.side !== 'op') M.sinceChoice = 0;
     if (ps && ps.from.side === p.side && p === ps.to && p.side === 'us') {
       if (ps.wall && able(ps.wall)) { const w = ps.wall; M.sinceChoice = -1.2; pass(p, w, { safe: ps.wok, cut: !ps.wok, lead: 4.5, quick: true }); emit('word', { p, text: '원투 패스', good: 1 }); return; }
@@ -63,11 +74,11 @@ FB.createMatch = cfg => {
   const laneBlock = (p, q, foes) => { let m = 0; const dx = q.x - p.x, dz = q.z - p.z, d2 = dx * dx + dz * dz || 1; for (const f of foes) { const t = ((f.x - p.x) * dx + (f.z - p.z) * dz) / d2; if (t < .08 || t > 1.02) continue; const o = hyp(p.x + dx * t - f.x, p.z + dz * t - f.z); if (o < 1.5) m = Math.max(m, 1.5 - o); } return m; };
   function receiver(p, dx, dz, lob) {
     const foes = team(other(p.side)); let best = null, bs = -1e9;
-    const A = PL[p.side].atk, bk = breaking(p.side);
+    const Z = PL[p.side], A = Z.atk, bk = breaking(p.side);
     for (const q of team(p.side)) {
       if (q === p || (q.gk && !q.fly && !p.gk && !dx && !dz) || !able(q)) continue;
       const ax = q.x - p.x, az = q.z - p.z, d = hyp(ax, az); if (d < 1.8 || d > 24) continue;
-      let s = az * p.dir * (bk ? .26 : A === 'poss' ? .05 : .12) - d * (A === 'poss' ? .09 : .05) - (q.gk ? q.fly ? .4 : 2.5 : 0) + (A === 'pivo' && q.slot === 'BY' ? 1.3 : 0);
+      let s = az * p.dir * (bk ? .26 : A === 'poss' ? .05 : .12) - d * (A === 'poss' ? .09 : .05) - (q.gk ? q.fly ? .4 : 2.5 : 0) + (A === 'pivo' && q.slot === 'BY' ? 1.3 : 0) + az * p.dir * (Z.tempo === 'fast' ? .05 : Z.tempo === 'slow' ? -.04 : 0) + (Z.ace === q.slot ? 1.2 : 0) + (q.slot === 'KIRA' && Z.rKIRA === 'play' ? .6 : 0) + (p.gk && Z.rJAY ? (Z.rJAY === 'long' ? .16 : -.16) * d : 0);
       if (dx || dz) s += (ax * dx + az * dz) / d * 3.4;
       s -= laneBlock(p, q, foes) * (lob ? .5 : 2.2); const f = near(foes, q); if (f) s += clamp(dist(f, q) - 1.2, -1, 2) * .5;
       if (s > bs) { bs = s; best = q; }
@@ -98,7 +109,7 @@ FB.createMatch = cfg => {
     if (o.lob) { T = clamp(.55 + d0 * .035, .7, 1.25); const adv = (o.aim ? 1.2 : clamp(3 + q.s[1] * .02, 2, 5)) * p.dir; tx = clamp(q.x + q.vx * T * .5, -W + 1.2, W - 1.2); tz = clamp(q.z + q.vz * T * .4 + adv, -L + 2.5, L - 2.5); }
     if (o.lead) { tz += p.dir * o.lead; } if (o.cross) { tx = clamp(-Math.sign(p.x) * (1 + R() * 1.4), -W + 1, W - 1); tz = p.dir * (L - 4.2 - R() * 1.6); T = clamp(.6 + hyp(tx - p.x, tz - p.z) * .04, .75, 1.15); }
     tx = clamp(tx, -W + .4, W - .4); tz = clamp(tz, -L + .6, L - .6); p.h = Math.atan2(tx - p.x, tz - p.z);
-    const err = o.safe || M.chrono > 0 ? 0 : (1 - p.s[2] / 110) * d0 * (o.aim ? .035 : .1); tx += (R() - .5) * err; tz += (R() - .5) * err;
+    const err = o.safe || M.chrono > 0 ? 0 : (1 - p.s[2] / 110) * d0 * (o.aim ? .035 : .1) * (PL[p.side].tempo === 'fast' ? 1.15 : PL[p.side].tempo === 'slow' ? .8 : 1); tx += (R() - .5) * err; tz += (R() - .5) * err;
     if (o.lob) kick(p, tx, o.cross ? .95 : .3, tz, T); else { T = hyp(tx - b.x, tz - b.z) / v; kick(p, tx, .2, tz, T); b.vy = Math.min(b.vy, 1.4); b.vx *= 1.12; b.vz *= 1.12; }
     b.pass = { from: p, to: q, lob: !!o.lob, safe: !!o.safe || (p.side === 'us' && M.chrono > 0), cut: null, x: tx, z: tz, t: M.t + T };
     b.pass.aim = !!o.aim; b.pass.cross = o.cross; b.pass.wall = o.wall; b.pass.wok = o.wok;
@@ -119,11 +130,11 @@ FB.createMatch = cfg => {
   function doShoot(p, o) {
     const gz = goalZ(p), gk = gkOf(other(p.side)), pw = o.power ?? .8, d = hyp(p.x, gz - p.z), perfect = o.perfect ?? (pw >= .72 && pw <= .9);
     let tx = o.ax != null && Math.abs(o.ax) > .15 ? clamp(o.ax * 1.25, -1, 1) * (GW - .3) : (gk.x > .15 ? -1 : gk.x < -.15 ? 1 : R() < .5 ? -1 : 1) * (GW - .35 - R() * .7);
-    let ty = pw > .93 ? 1.6 + (pw - .93) * 7 : .25 + pw * 1.7 * (.5 + R() * .6), sig = perfect ? .1 : clamp((.18 + d * .035 + (80 - p.s[0]) * .008) * (1 + adv(other(p.side)) * .15), .12, 1.1);
+    let ty = pw > .93 ? 1.6 + (pw - .93) * 7 : .25 + pw * 1.7 * (.5 + R() * .6), sig = perfect ? .1 : clamp((.18 + d * .035 + (80 - p.s[0]) * .008) * Math.max(.45, 1 + adv(other(p.side)) * .15) * (1 - K[p.side].shot - (p.slot === 'BY' ? K[p.side].pivo : 0)) * (d > 8 ? 1 + K[other(p.side)].far : 1), .12, 1.1);
     const f = near(out(other(p.side)), p); if (f && dist(f, p) < 1.3 && !perfect) sig += .3;
-    if (o.boost || p.boost > 0) sig *= .5;
+    if (o.boost || p.boost > 0) sig *= .5; const hard = p.slot === 'BY' && perk(p, 'a'); if (hard || p.slot === 'HY' && perk(p, 'b') && d < 9) sig *= .75;
     tx += (R() - .5) * 2 * sig; ty = Math.max(.15, ty + (R() - .5) * sig);
-    let v = 15 + Math.min(pw, 1) * 7 + (p.s[0] - 60) * .11 + (perfect ? 3 : 0) + (p.boost > 0 ? 3 : 0);
+    let v = 15 + Math.min(pw, 1) * 7 + (p.s[0] - 60) * .11 + (perfect ? 3 : 0) + (p.boost > 0 ? 3 : 0) + (hard ? 1.5 : 0);
     if (o.force) { // 선택 모드: 정해진 결과가 물리로 자연스럽게 보이도록 겨냥
       const s = tx < 0 ? -1 : 1;
       if (o.force === 'goal') { tx = s * (GW - .35); ty = R() < .5 ? .35 : 1.75; v = Math.max(v, 21); }
@@ -138,35 +149,35 @@ FB.createMatch = cfg => {
     const D = hyp(tx - b.x, gz - b.z), T = D / v; kick(p, tx, ty, gz, T);
     if (o.style === 'curl') { b.curve = -Math.sign(tx || 1) * 16; b.vx -= b.curve * T / 2; }
     else if (!o.super && !chip && D > 7 && !o.force) { b.curve = (R() - .5) * 5; b.vx -= b.curve * T / 2; }
-    b.shot = { by: p, side: p.side, super: !!o.super, perfect, t0: M.t, T, tx, ty, op: !!o.op, force: o.force || null, style: o.style || (o.volley ? 'volley' : ''), gkT: 0, done: false, d };
+    b.shot = { by: p, side: p.side, super: !!o.super, kind: o.kind || 'meteor', perfect, t0: M.t, T, tx, ty, op: !!o.op, force: o.force || null, style: o.style || (o.volley ? 'volley' : ''), gkT: 0, done: false, d };
     M.st.shots[p.side === 'us' ? 0 : 1]++; if (p.side === 'us') gauge(6);
     emit('shot', { p, super: !!o.super, perfect, d, style: b.shot.style });
     planSave(gk, o.super);
   }
   function planSave(gk, sup) {
-    const s = b.shot, on = Math.abs(s.tx) < GW + .1 && s.ty < GH + .1, up = (gk.side === 'us' ? 0 : diff * 4) / 100 + adv(gk.side) * .1, skill = gk.s[3] / 100 + up + (s.d < 8 ? (gk.s[0] - 60) * .008 : 0), react = (gk.s[1] + 16) / 100 + up; // 선방·1대1 = 손이 닿는 범위, 반응 = 출발
+    const s = b.shot, on = Math.abs(s.tx) < GW + .1 && s.ty < GH + .1, up = (gk.side === 'us' ? 0 : diff * 4) / 100 + adv(gk.side) * .1 + K[gk.side].save, skill = gk.s[3] / 100 + up + (s.d < 8 ? (gk.s[0] - 60) * .008 : 0), react = (gk.s[1] + 16) / 100 + up; // 선방·1대1 = 손이 닿는 범위, 반응 = 출발
     s.on = on; const T = Math.abs(gk.z - b.z) / Math.max(1, Math.abs(b.vz)), cross = b.x + b.vx * T + .5 * b.curve * T * T, slow = M.chrono > 0 && gk.side === 'op' ? .5 : 1;
     let rd = clamp(.34 - react * .16 + R() * .07, .12, .4), v = (2.6 + skill * 4.6) * slow, will;
     const need = Math.abs(cross - gk.x) - .5 - (gk.s[4] - 58) * .005 - (s.style === 'chip' ? 0 : clamp((Math.abs(gk.z - ownZ(gk)) - 1.9) / 1.3, 0, 1) * .5), can = v * Math.max(0, T - rd) + .12;
     will = need <= can && !(s.ty > 1.95 && R() < .5);
-    if (Math.abs(gk.z - ownZ(gk)) > 4) { s.will = false; s.cross = cross; return; } // 파워플레이로 골문을 비웠다
+    if (Math.abs(gk.z - ownZ(gk)) > 4) { s.will = false; s.cross = cross; return; } if (gk.slot === 'JAY' && perk(gk, 'a')) rd *= .8; // 파워플레이로 골문을 비웠다
     if (s.style === 'chip' && !s.force) { const hz = b.y + b.vy * T - .5 * GRAV * T * T; if (hz > 1.95) will = false; else if (will && s.d > 6) will = R() < .75; } // 앞으로 나온 골레이로는 칩샷을 못 막는다
-    if (sup) will = R() < clamp((s.d - 13) * .06, .03, .4) * (skill + .1);
+    if (sup) will = R() < (s.kind === 'bolt' ? clamp((s.d - 6) * .045, .08, .5) : s.kind === 'cannon' ? clamp((s.d - 10) * .02, .06, .5) : clamp((s.d - 13) * .06, .03, .4)) * (skill + .1);
     if (s.force) { will = s.force === 'save'; if (will) { rd = Math.min(rd, T * .4); v = Math.max(v, need / Math.max(.08, T - rd) + 1); } }
     s.will = will && on; s.cross = cross;
     // 우리 골레이로가 못 막을 슛이면 이글 아이 기회
-    if (gk.side === 'us' && on && !s.will && M.gauge >= 50 && !s.force?.startsWith('x')) { M.saveQ = { t: 1.15 }; emit('saveq', {}); if (cfg.auto) M.doSave(); }
+    if (gk.side === 'us' && on && !s.will && M.gauge >= M.eagleCost && !s.force?.startsWith('x')) { M.saveQ = { t: 1.15 }; emit('saveq', {}); if (cfg.auto) M.doSave(); }
     gk.dive = { t0: M.t + rd, tx: s.will ? cross : gk.x + Math.sign(cross - gk.x || 1) * Math.min(can + .3, Math.max(.4, Math.abs(cross - gk.x) - .75)), v: s.will ? Math.max(v, need / Math.max(.05, T - rd)) : v, low: s.ty < 1.1, small: Math.abs(cross - gk.x) < .55 };
   }
   M.doSave = () => {
     if (!M.saveQ || !b.shot) return false;
-    M.saveQ = null; M.gauge -= 50; const gk = gkOf('us'), s = b.shot; s.will = true; s.sure = true;
+    M.saveQ = null; M.gauge -= M.eagleCost; const gk = gkOf('us'), s = b.shot; s.will = true; s.sure = true;
     const T = Math.abs(gk.z - b.z) / Math.max(1, Math.abs(b.vz)); gk.act = null; gk.dive = { t0: M.t, tx: s.cross, v: Math.max(8, Math.abs(s.cross - gk.x) / Math.max(.04, T * .8)), low: s.ty < 1.1, small: Math.abs(s.cross - gk.x) < .4 };
     emit('eagle', { p: gk }); return true;
   };
   function steal(f, c, word) {
     give(f); f.safe = .7; act(c, 'stumble', R() < .5); c.stun = .7; c.wind = null;
-    if (f.side === 'us') { M.st.steals++; gauge(12); }
+    if (f.side === 'us') { M.st.steals++; gauge(f.slot === 'JW' && perk(f, 'a') ? 20 : 12); }
     emit('steal', { p: f, c, word });
   }
   function knock(f, p, kind = 'fall', st = 1.2) { act(f, kind, f.x > p.x); f.stun = st; f.wind = null; const d = dist(f, p) || 1; f.vx = (f.x - p.x) / d * 3.5; f.vz = (f.z - p.z) / d * 3.5; if (b.owner === f) { release(f); b.vx = (R() - .5) * 4; b.vz = (R() - .5) * 4; } }
@@ -193,7 +204,7 @@ FB.createMatch = cfg => {
       const front = Math.abs(angDiff(Math.atan2(f.x - p.x, f.z - p.z), k.w)) < 1.3;
       if (k.ok ? f === k.foe || d < 1.3 : d < (t.area ? 2.4 : 1.9) && (front || t.area) && (f.act === 'slide' || R() < .5 + (p.s[4] - f.s[3]) * .012 + t.stars * .04)) { act(f, f.act === 'slide' ? 'slide' : R() < .5 ? 'stumble' : 'fall', R() < .5); f.stun = 1.1; n++; }
     }
-    if (n || k.ok) { if (p.side === 'us') { M.st.tricks++; gauge(12); } p.boost = t.shot ? 4 : 2; emit('trickok', { p, n }); if (k.then) p.after = { t: .34, fn: k.then }; }
+    if (n || k.ok) { if (p.side === 'us') { M.st.tricks++; gauge(p.slot === 'KIRA' && perk(p, 'b') ? 22 : 12); if (p.slot === 'HY' && perk(p, 'a')) p.burst = 1.5; } p.boost = t.shot ? 4 : 2; emit('trickok', { p, n }); if (k.then) p.after = { t: .34, fn: k.then }; }
   }
   // ---- 태클 ----
   function tackle(p, o = {}) {
@@ -209,37 +220,57 @@ FB.createMatch = cfg => {
     p.vx *= .6; p.vz *= .6; const T = Math.max(.2, p.ad - p.at) + .08, sl = (1 - Math.exp(-2.6 * T)) / 2.6, tx = clamp(p.x + p.vx * sl + Math.sin(p.h) * .75, -W + .7, W - .7), tz = clamp(p.z + p.vz * sl + Math.cos(p.h) * .75, -L + 1.4, L - 1.4), k = .9 / (1 - Math.exp(-.9 * T));
     b.vx = (tx - b.x) * k; b.vz = (tz - b.z) * k; b.vy = 1.5; b.loose = { p, t: M.t + T + .7 }; p.stun = 0;
     if (o) { o.wind = o.trick = null; o.act = null; o.burst = o.safe = 0; o.stun = 1.4; const fl = Math.cos(p.h) * (o.x - p.x) - Math.sin(p.h) * (o.z - p.z) > 0; const run = Math.max(3.4, o.spd); o.vx = Math.sin(o.h) * run; o.vz = Math.cos(o.h) * run; o.after = { t: .07, fn: () => act(o, 'fall', fl) }; }
-    if (p.side === 'us') { M.st.steals++; gauge(12); M.ctrl = p; } emit('steal', { p, c: o, word });
+    if (p.side === 'us') { M.st.steals++; gauge(p.slot === 'JW' && perk(p, 'a') ? 20 : 12); M.ctrl = p; } emit('steal', { p, c: o, word });
   }
   const slid = (p, o) => { const m = 1.15; p.at *= m / p.ad; p.ad = m; p.stun = 1.05; if (!o.act && !o.trick) act(o, 'hop'); }; // 헛친 태클: 상대는 볼과 함께 뛰어넘고, 태클한 선수는 바닥에 남는다
 
   // ---- 필살기 ----
   // 공격 기술은 볼을 가진 선수만, 수비 기술(아크틱 월)은 상대가 볼을 가졌을 때만, 이글 아이는 상대 슛 순간(doSave)에만 나간다
   M.attacking = () => (b.owner ? b.owner.side === 'us' : !(b.pass && b.pass.from.side === 'op'));
-  M.ultWhy = () => { // 지금 쓸 수 있으면 { p }, 아니면 { p(버튼에 보일 선수), why(이유) }
+  M.ultWhy = () => { // 지금 쓸 수 있으면 { p, kind }, 아니면 { p(버튼에 보일 선수), why(이유) }
     const o = b.owner, wall = M.find('us', 'JW');
     if (M.attacking()) {
-      const p = o || M.ctrl, d = p ? hyp(p.x, goalZ(p) - p.z) : 99; if (!p) return { why: '지금은 쓸 수 없어요' };
-      if (p.slot === 'JW') return { p, why: `${FB.SQUAD.JW.skill}은 상대가 볼을 잡았을 때 써요` }; if (p.gk) return { p, why: `${FB.SQUAD.JAY.skill}는 상대 슛 순간에 써요` };
-      if (o !== p || !able(p) || p.ultRun) return { p, why: '볼을 잡은 뒤에 쓸 수 있어요' }; if (p.slot === 'BY' && d > 20) return { p, why: '상대 골대에 더 가까이 가야 해요' }; return { p };
+      const p = o || M.ctrl, d = p ? hyp(p.x, goalZ(p) - p.z) : 99; if (!p) return { why: '지금은 쓸 수 없어요' }; const U = UL[p.slot], kind = /JW|JAY/.test(p.slot) ? U.alt : U.k, st = U.st > 1; // 픽소·골레이로는 두 번째 기술이 공격용
+      if (!kind) return p.gk ? { p, why: `${FB.SQUAD.JAY.skill}는 상대 슛 순간에 써요` } : { p, why: `${FB.SQUAD.JW.skill}은 상대가 볼을 잡았을 때 써요` };
+      if (o !== p || !able(p) || p.ultRun) return { p, kind, why: '볼을 잡은 뒤에 쓸 수 있어요' }; if (d > ({ meteor: st ? 26 : 20, bolt: st ? 21 : 16, cannon: st ? 99 : 28 }[kind] || 99)) return { p, kind, why: '상대 골대에 더 가까이 가야 해요' };
+      if ((kind === 'route' || kind === 'wing') && !ahead(p)) return { p, kind, why: '앞에 패스를 받을 동료가 없어요' }; return { p, kind };
     }
-    if (!able(wall) || wall.ultRun || o && o.gk) return { p: wall, why: '지금은 쓸 수 없어요' }; if (dist(wall, b) > 12) return { p: wall, why: `${M.nm(wall)}${FB.josa(M.nm(wall), '가')} 볼에서 너무 멀어요` }; return { p: wall };
+    if (!able(wall) || wall.ultRun || o && o.gk) return { p: wall, why: '지금은 쓸 수 없어요' }; if (dist(wall, b) > 12) return { p: wall, why: `${M.nm(wall)}${FB.josa(M.nm(wall), '가')} 볼에서 너무 멀어요` }; return { p: wall, kind: 'arctic' };
   };
+  const ahead = p => { let m = null, s = 1e9; for (const q of out(p.side)) { if (q === p || !able(q) || q.z > p.z + 2 || dist(p, q) < 3) continue; const f = near(out(other(p.side)), q), v = q.z - Math.min(3, f ? dist(f, q) : 3) * 1.5; if (v < s) { s = v; m = q; } } return m; }; // 가장 앞에 있으면서 비어 있는 동료
+  // 합체 필살기: 한 경기에 한 번. 쓸 수 있으면 { id, p, q }
+  M.combo = () => {
+    if (M.comboUsed || M.gauge < 100 || !cfg.combos || !cfg.combos.length || M.phase !== 'play' || b.dead || b.shot || !b.owner || b.owner.ultRun || b.owner.gk) return null; const o = b.owner, us = o.side === 'us', d = hyp(o.x, goalZ(o) - o.z);
+    for (const id of ['thunder', 'time', 'zero']) {
+      if (!cfg.combos.includes(id) || (id === 'zero') === us) continue; const [p, q] = FB.COMBOS[id].pair.map(k => M.find('us', k)); if (!able(p) || !able(q) || p.ultRun || q.ultRun) continue;
+      if (us && (o !== p && o !== q || id === 'thunder' && d > 24)) continue; return { id, p, q };
+    } return null;
+  };
+  M.runCombo = () => { const c = M.combo(); if (!c) return false; M.comboUsed = true; M.gauge = 0; M.st.ults++; M.choice = null; M.sinceChoice = -.6; for (const p of [c.p, c.q]) { p.wind = p.after = p.duel = p.keep = p.trick = null; p.ultRun = true; } emit('ult', { p: c.p, q: c.q, kind: c.id, combo: FB.COMBOS[c.id], go: () => fireCombo(c) }); return true; };
+  function fireCombo({ id, p, q }) {
+    p.ultRun = q.ultRun = false; emit('ultgo', { p: id === 'thunder' ? q : p, kind: id }); const o = b.owner;
+    if (id === 'thunder') { if (o !== q) { if (o) { release(o); q.x = clamp(o.x + (o.x > 0 ? -1.1 : 1.1), -W + .6, W - .6); q.z = clamp(o.z - .4, -L + 1.2, L); } give(q); } M.ctrl = q; shoot(q, { super: true, perfect: true, force: 'goal', kind: 'thunder' }); }
+    if (id === 'time') { M.chrono = 6; for (const k of [p, q]) k.phantom = k.burst = k.safe = 4.5; }
+    if (id === 'zero') { for (const f of out('op')) { f.frozen = 4; f.vx = f.vz = 0; f.act = null; } const j = p; if (o && o.side !== 'us') { release(o); j.x = clamp(b.x + .5, -W + .5, W - .5); j.z = clamp(b.z + .3, -L + .8, L - .8); give(j); M.st.steals++; j.burst = 1.5; } }
+  }
   M._tackle = tackle; M._give = give; M._shoot = shoot;
   M.canUlt = () => { if (M.gauge < 100 || M.phase !== 'play' || b.dead || b.shot || b.owner && b.owner.ultRun) return null; const u = M.ultWhy(); return u.why ? null : u.p; };
-  M.ult = () => { const p = M.canUlt(); if (!p) return false; M.ctrl = p; M.gauge = 0; M.st.ults++; M.choice = null; M.sinceChoice = -.6; p.wind = p.after = p.duel = p.keep = null; p.ultRun = true; emit('ult', { p, kind: FB.SQUAD[p.slot].ult, go: () => fireUlt(p, FB.SQUAD[p.slot].ult) }); return true; };
+  M.ult = () => { const p = M.canUlt(); if (!p) return false; const kind = M.ultWhy().kind; M.ctrl = p; M.gauge = UL[p.slot].st > 2 ? 35 : 0; M.st.ults++; M.choice = null; M.sinceChoice = -.6; p.wind = p.after = p.duel = p.keep = null; p.ultRun = true; emit('ult', { p, kind, go: () => fireUlt(p, kind) }); return true; };
   let autoT = 1; // 자동 모드: 기술마다 제값을 하는 순간에만 쓴다
   function autoUlt(dt) {
-    if (!cfg.auto || M.gauge < 100 || (autoT -= dt) > 0) return; autoT = .2; const p = M.canUlt(); if (!p) return;
-    const d = hyp(p.x, goalZ(p) - p.z), f = near(out('op'), p, able), df = f ? dist(f, p) : 9, o = b.owner;
-    const good = { BY: d < 13 && Math.abs(p.x) < d, HY: df < 3.4 && d > 5, KIRA: d > 8 && d < 26, JW: o && o.z > 2 && dist(p, o) < 9 }[p.slot]; if (good && R() < (p.slot === 'JW' && o.z > 9 ? .7 : .3)) M.ult();
+    if (!cfg.auto || M.gauge < 100 || (autoT -= dt) > 0) return; autoT = .2; const c = M.combo(); if (c) { const o = b.owner, d = hyp(o.x, goalZ(o) - o.z); if (R() < .5 && { thunder: d < 15, time: d > 6 && d < 24, zero: o.z > 5 }[c.id]) { M.runCombo(); return; } }
+    const p = M.canUlt(); if (!p) return; const d = hyp(p.x, goalZ(p) - p.z), f = near(out('op'), p, able), df = f ? dist(f, p) : 9, o = b.owner, kind = M.ultWhy().kind;
+    const good = { meteor: d < 13 && Math.abs(p.x) < d, bolt: d < 10 && Math.abs(p.x) < d, blaze: df < 2.6 && d < 16, phantom: df < 3.4 && d > 5, chrono: d > 8 && d < 26, route: d > 9, cannon: d < 20 && Math.abs(p.x) < d * .7, wing: ahead(p) && ahead(p).z < 1, arctic: o && o.z > 2 && dist(p, o) < 9 }[kind]; if (good && R() < (kind === 'arctic' && o.z > 9 ? .7 : .3)) M.ult();
   }
   function fireUlt(p, kind) {
     p.ultRun = false; const own = b.owner === p; emit('ultgo', { p, kind });
-    if (kind === 'meteor' && own) shoot(p, { super: true, perfect: true });
-    if (kind === 'phantom') { p.phantom = 3.6; p.burst = 3.6; p.safe = 3.6; }
-    if (kind === 'chrono') M.chrono = 5;
-    if (kind === 'arctic') { for (const f of team(other(p.side))) if (dist(f, p) < 10 && !f.gk) { f.frozen = 3; f.vx = f.vz = 0; f.act = null; } const c = b.owner; if (!own && !(c && c.side === p.side)) { if (c) release(c); p.x = clamp(b.x + .5, -W + .5, W - .5); p.z = clamp(b.z + .3, -L + .8, L - .8); give(p); M.st.steals++; } }
+    const st = UL[p.slot].st > 1;
+    if (/meteor|bolt|cannon/.test(kind) && own) shoot(p, { super: true, perfect: true, kind });
+    if (kind === 'phantom') p.phantom = p.burst = p.safe = st ? 5.2 : 3.6;
+    if (kind === 'chrono') M.chrono = st ? 7 : 5;
+    if (kind === 'blaze') { let n = 0; for (const f of out(other(p.side))) if (dist(f, p) < (st ? 7 : 5)) { knock(f, p, 'fall', 1.7); n++; } if (n) emit('smash', { p, f: near(out(other(p.side)), p) }); p.burst = p.safe = 3; p.boost = 5; }
+    if ((kind === 'route' || kind === 'wing') && own) { const q = ahead(p); if (q) { pass(p, q, { safe: true, lob: kind === 'wing', lead: kind === 'wing' ? 0 : 2.5, quick: kind === 'route' }); q.burst = q.safe = st ? 4 : 2.8; q.boost = 6; } }
+    if (kind === 'arctic') { for (const f of team(other(p.side))) if (dist(f, p) < 10 && !f.gk) { f.frozen = st ? 4.5 : 3; f.vx = f.vz = 0; f.act = null; } const c = b.owner; if (!own && !(c && c.side === p.side)) { if (c) release(c); p.x = clamp(b.x + .5, -W + .5, W - .5); p.z = clamp(b.z + .3, -L + .8, L - .8); give(p); M.st.steals++; } }
   }
 
   // ---- 선택 모드: 확률과 실행 ----
@@ -260,10 +291,10 @@ FB.createMatch = cfg => {
     const x = p.x + s * 2.6, z = p.z + p.dir * 1.8; if (Math.abs(x) > W - .5) return 0;
     const f = near(foes, { x, z }); return clamp(((f ? hyp(f.x - x, f.z - z) : 5) - .6) / 2.6, 0, 1);
   }
-  function shotPct(p, f, d) { return 82 - Math.max(0, d - 4) * 4.6 + sk(p, 0, .9) - Math.max(0, Math.abs(p.x) / Math.max(1, d) - .55) * 40 - (f && dist(f, p) < 1.6 ? 9 : 0) + (p.boost > 0 ? 14 : 0); }
+  function shotPct(p, f, d) { return 82 - Math.max(0, d - 4) * 4.6 + sk(p, 0, .9) - Math.max(0, Math.abs(p.x) / Math.max(1, d) - .55) * 40 - (f && dist(f, p) < 1.6 ? 9 : 0) + (p.boost > 0 ? 14 : 0) + (p.slot === 'BY' && perk(p, 'a') || p.slot === 'HY' && perk(p, 'b') ? 4 : 0) + (K.us.shot + (p.slot === 'BY' ? K.us.pivo : 0)) * 30 + (PL.us.shoot === 'sure' && d < 8 ? 3 : PL.us.shoot === 'early' && d > 8 ? 3 : 0); }
 
   function atkSit(p) {
-    bonus = -edge('op') * 4;
+    bonus = -edge('op') * 4 + K.us.duel;
     const foes = oppOf('us').filter(able), f = near(foes, p), df = f ? dist(f, p) : 9, d = hyp(p.x, goalZ(p) - p.z), gk = gkOf('op'), mates = out('us').filter(m => m !== p && able(m));
     const ahead = foes.filter(m => (m.z - p.z) * p.dir > .3 && Math.abs(m.x - p.x) < 7), fwd = mates.filter(m => (m.z - p.z) * p.dir > -2), crowd = foes.filter(m => dist(m, p) < 3.4).length;
     const tid = cfg.equip[p.slot], tk = FB.TRICKS[tid], q = receiver(p, 0, 0) || mates[0], back = mates.slice().sort((x, y) => (x.z - y.z) * p.dir)[0], far = mates.slice().sort((x, y) => (y.z - x.z) * p.dir)[0], fn = f ? M.nm(f) : '';
@@ -330,7 +361,7 @@ FB.createMatch = cfg => {
   }
 
   function defSit(p, c) {
-    bonus = edge('us') * 4;
+    bonus = edge('us') * 4 + K.us.def + K.us.steal * 8;
     const cn = M.nm(c), d = hyp(c.x, L - c.z), foes = out('op').filter(m => m !== c), ours = out('us').filter(m => m !== p && able(m)), behind = ours.filter(m => m.z > c.z + .5).length, run = foes.filter(m => m.z > c.z - 2).length;
     const base = sk(p, 3) - (c.named ? 5 : 0), tgt = foes.slice().sort((x, y) => y.z - x.z)[0], s = Math.sign(c.vx || c.x || 1) || 1, face = Math.cos(c.h) < -.15, line = (...a) => pick(a);
     const press = (kind, ok, side) => { p.duelD = { k: c, ok, kind, t: 1.4, side }; };
@@ -374,14 +405,14 @@ FB.createMatch = cfg => {
   };
 
   // ---- AI ----
-  const vmax = p => (4.5 + (p.s[1] - 50) * .034) * (p.burst > 0 ? 1.4 : 1) * (p.phantom > 0 ? 1.2 : 1) * (b.owner === p ? .9 : 1) * (p.slow > 0 ? .45 : 1) * (p.sprint ? 1.26 : 1) * tired(p.side) * (b.owner && b.owner.side === p.side && breaking(p.side) ? ({ high: 1.15, mid: 1.06, low: .97 }[PL[other(p.side)].line]) : 1);
+  const vmax = p => (4.5 + (p.s[1] - 50) * .034) * (p.burst > 0 ? 1.4 : 1) * (p.phantom > 0 ? 1.2 : 1) * (b.owner === p ? .9 : 1) * (p.slow > 0 ? .45 : 1) * (p.sprint ? 1.26 : 1) * tired(p.side) * (b.owner && b.owner.side === p.side && breaking(p.side) ? ({ high: 1.15, mid: 1.06, low: .97 }[PL[other(p.side)].line]) * (1 + K[p.side].run - K[other(p.side)].slowb) : 1) * (p.side === 'us' && M.shout ? 1.025 : 1) * (lost(p.side) && b.owner && b.owner.side !== p.side && PL[p.side].trans !== 'mid' ? 1.05 : 1);
   function home(p, atk) {
     if (p.fly) return { x: clamp(-b.x * .35, -4, 4), z: clamp(b.z - p.dir * 6.5, -L + 6, L - 6) };
     if (p.gk && b.owner && b.owner.side === p.side && b.z * p.dir < 2) return { x: clamp(-b.x * .22, -2.2, 2.2), z: ownZ(p) + p.dir * 3.4 }; // 우리 볼이면 앞으로 나와 백패스 길을 열어 준다
     if (p.gk) { const gz = ownZ(p), dx = b.x, dz = b.z - gz, d = hyp(dx, dz) || 1, rush = direct() && b.owner && b.owner.side !== p.side && d < 9.5 && !out(p.side).some(q => able(q) && Math.abs(q.z - gz) < Math.abs(dz) && Math.abs(q.x - dx * Math.abs(q.z - gz) / (Math.abs(dz) || 1)) < 1.3) ? 1.9 : 0, o = clamp(d * .13, .5, 1.9) + rush; // rush: 1대1이면 앞으로 나와 각을 좁힌다
       return { x: clamp(dx / d * o, -1.5, 1.5), z: gz + p.dir * Math.max(.45, Math.abs(dz / d) * o) }; }
-    const T = FB.TACTICS[p.side === 'us' ? cfg.tactic : cfg.opp.tactic || 'diamond'], Q = PL[p.side], ln = atk ? (Q.atk === 'pivo' && p.slot === 'BY' ? .05 : breaking(p.side) && p.slot !== 'JW' ? .09 : 0) : { high: M.half > 1 ? .12 : .16, mid: 0, low: -.07 }[Q.line], [f, s] = (atk ? T.atk : T.def)[p.slot], bz = (b.z * p.dir + L) / (2 * L), u = clamp(f + ln + (bz - .5) * (atk ? .5 : Q.line === 'low' ? .24 : .42), .06, .93), wx = (s - .5) * 2 * W * .92 * -p.dir;
-    return { x: clamp(wx * (atk ? 1 : Q.line === 'low' ? .6 : .8) + b.x * (atk ? .08 : Q.line === 'low' ? .22 : .28), -W + .8, W - .8), z: (u * 2 - 1) * L * p.dir };
+    const T = FB.TACTICS[FM(p.side)], Q = PL[p.side], ro = Q['r' + p.slot], ln = atk ? (Q.atk === 'pivo' && p.slot === 'BY' ? .05 : breaking(p.side) && p.slot !== 'JW' ? .09 : 0) : { high: M.half > 1 ? .12 : .16, mid: 0, low: -.07 }[Q.line], [f0, s0] = (atk ? T.atk : T.def)[p.slot], [f, s] = atk ? FB.rolePos(p.slot, ro, f0, s0, Q.width) : [f0, s0], bz = (b.z * p.dir + L) / (2 * L), u = clamp(f + ln + (bz - .5) * (atk ? .5 : Q.line === 'low' ? .24 : .42), .06, .93), wx = (s - .5) * 2 * W * .92 * -p.dir;
+    return { x: clamp(wx * (atk ? 1 : Q.line === 'low' ? .6 : Q.press === 'soft' ? .72 : .8) + b.x * (atk ? .08 : Q.line === 'low' ? .22 : .28), -W + .8, W - .8), z: (u * 2 - 1) * L * p.dir };
   }
   const seek = (p, q, v, stop = .12) => { const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz); if (d < stop) return [0, 0]; const k = Math.min(v, d * 3.4) / d; return [dx * k, dz * k]; };
   const meet = (p, v) => { let q = b; for (let i = 0; i < 3; i++) { const t = Math.min(1.6, dist(p, q) / v), s = b.y > .4 ? t : (1 - Math.exp(-.9 * t)) / .9; q = { x: clamp(b.x + b.vx * s, -W + .3, W - .3), z: clamp(b.z + b.vz * s, -L + .3, L - .3) }; } return q; };
@@ -401,16 +432,16 @@ FB.createMatch = cfg => {
       return seek(p, F, V * 1.12, 0);
     }
     if (!(us && cfg.mode === 'choice' && !cfg.auto) && (p.think -= dt) <= 0) {
-      p.think = us ? .22 : .34 - diff * .14; const A = PL[p.side].atk;
+      const Z = PL[p.side], A = Z.atk, ez = { early: 1.7, mid: 1, sure: .4 }[Z.shoot], ace = Z.ace === p.slot ? 1.25 : 1; p.think = (us ? .22 : .34 - diff * .14) * ({ slow: 1.25, mid: 1, fast: .85 }[Z.tempo]);
       const sk = (us ? .29 : .3 + diff * .42) + (A === 'poss' ? .09 : 0);
       if (!us && p.named && p.named.ult && M.opG >= 100 && dg < (p.named.ult === 'meteor' ? 14 : 20)) { M.opG = 0; emit('opult', { p, go: () => { if (b.owner !== p) return; if (p.named.ult === 'phantom') { p.phantom = 2.4; p.burst = 2.4; p.safe = 2.4; } else if (p.named.ult === 'chrono') { out('us').forEach(q => { q.slow = 2.2; }); const q = out('op').filter(k => k !== p && able(k)).sort((x, y) => y.z - x.z)[0]; if (q) { pass(p, q, { lob: true, safe: true }); q.boost = 4; q.burst = 1.6; } } else { shoot(p, { power: .85, perfect: true, boost: true, op: true, quick: true }); } } }); return [0, 0]; }
       const ang = Math.abs(p.x) / Math.max(1, Math.abs(gz - p.z)), bk = breaking(p.side), piv = A === 'pivo' && p.slot === 'BY';
       if (Math.abs(gkOf(other(p.side)).z - gz) > 5 && dg < 26 && R() < .5) { shoot(p, { power: .8, ax: (R() - .5) * .8 }); return [0, 0]; }
-      if (dg < 12 && ang < 1.3 && !p.slow && R() < (dg < 7 ? .75 : dg < 9.5 ? (A === 'poss' ? .42 : piv ? .4 : .36) : A === 'poss' ? .09 : bk ? .16 : .1) * (df > 1.4 ? 1.2 : piv ? .85 : .65) * (.6 + sk)) { shoot(p, { power: R() < sk * .7 ? .8 : .45 + R() * .5, ax: (R() < .5 ? -1 : 1) * (.55 + R() * .4) }); return [0, 0]; }
+      if (dg < (Z.shoot === 'early' ? 14.5 : 12) && ang < 1.3 && !p.slow && R() < ace * (dg < 6 ? 1 : dg < 7 ? (ez < 1 ? .85 : 1) : ez) * (dg < 7 ? .75 : dg < 9.5 ? (A === 'poss' ? .42 : piv ? .4 : .36) : A === 'poss' ? .09 : bk ? .16 : .1) * (df > 1.4 ? 1.2 : piv ? .85 : .65) * (.6 + sk)) { shoot(p, { power: R() < sk * .7 ? .8 : .45 + R() * .5, ax: (R() < .5 ? -1 : 1) * (.55 + R() * .4) }); return [0, 0]; }
       if (df < 2 && p.cd <= 0 && R() < sk * (piv ? .4 : A === 'poss' ? .24 : .34)) { trick(p, us ? cfg.equip[p.slot] : ['step', 'sole', 'croq', 'vturn'][R() * 4 | 0]); if (p.trick) return [0, 0]; }
-      if ((df < 2.4 && R() < (A === 'poss' ? .52 : .4)) || R() < (A === 'poss' ? .11 : bk ? .1 : A === 'pivo' && p.slot !== 'BY' ? .1 : .06) || (p.wantPass && R() < .7)) { const q = receiver(p, 0, 0); p.wantPass = false; if (q) { pass(p, q, { lob: laneBlock(p, q, foes) > .7 && R() < .5 }); return [0, 0]; } }
+      if ((df < 2.4 && R() < (A === 'poss' ? .52 : .4)) || R() < (A === 'poss' ? .11 : bk ? .1 : A === 'pivo' && p.slot !== 'BY' ? .1 : .06) * (Z.tempo === 'fast' ? 1.7 : 1) * (p.slot === 'KIRA' && Z.rKIRA === 'play' ? 1.6 : 1) || (p.wantPass && R() < .7)) { const q = receiver(p, 0, 0); p.wantPass = false; if (q) { pass(p, q, { lob: laneBlock(p, q, foes) > .7 && R() < .5 }); return [0, 0]; } }
     }
-    let wing = us && dg > 8.5 && (p.slot === 'KIRA' || p.slot === 'HY') ? (p.slot === 'KIRA' ? -1 : 1) : 0, ax = wing ? (wing * 6.6 - p.x) * 1.2 : -p.x * .5 + Math.sin(M.t * 1.3 + p.seed) * 2.6, az = gz - p.z; const m = hyp(ax, az) || 1; ax /= m; az /= m;
+    let wing = us && dg > 8.5 && (p.slot === 'KIRA' || p.slot === 'HY') ? (p.slot === 'KIRA' ? -1 : 1) : 0, ro = PL[p.side]['r' + p.slot], wd = ro === 'in' || ro === 'play' ? 2.4 : ro === 'wide' ? 7.4 : { narrow: 4, mid: 6.6, wide: 7.4 }[PL[p.side].width], ax = wing ? (wing * wd - p.x) * 1.2 : -p.x * .5 + Math.sin(M.t * 1.3 + p.seed) * 2.6, az = gz - p.z; const m = hyp(ax, az) || 1; ax /= m; az /= m;
     if (f && df < 3) { const w = (3 - df) / 3, ex = (p.x - f.x) / df, ez = (p.z - f.z) / df; ax += ex * w * 1.5; az += ez * w * .7; }
     if (Math.abs(p.x) > W - 1.6) ax -= Math.sign(p.x) * .8;
     const n = hyp(ax, az) || 1; return [ax / n * V * .92, az / n * V * .92];
@@ -436,7 +467,7 @@ FB.createMatch = cfg => {
     if (!o) { if (role.chase[p.side] === p) return seek(p, meet(p, V), V * 1.05, 0); return seek(p, home(p, b.last && b.last.side === p.side), V * .85); }
     if (o.side === p.side) return seek(p, openSpot(p), V * .92, .3);
     const gz = ownZ(p);
-    if (role.press[p.side] === p) { const d = hyp(o.x, gz - o.z) || 1, gap = cfg.mode === 'choice' && !cfg.auto ? (p.side === 'us' ? 1.7 : p.seed % 1 > .35 ? 2 : 1.25) : .5; return seek(p, { x: o.x - o.x / d * gap + o.vx * .12, z: o.z + (gz - o.z) / d * gap + o.vz * .12 }, V, .05); }
+    if (role.press[p.side] === p) { const d = hyp(o.x, gz - o.z) || 1, gap = cfg.mode === 'choice' && !cfg.auto ? (p.side === 'us' ? 1.7 : p.seed % 1 > .35 ? 2 : 1.25) : { soft: 1.05, mid: .5, hard: .35 }[PL[p.side].press]; return seek(p, { x: o.x - o.x / d * gap + o.vx * .12, z: o.z + (gz - o.z) / d * gap + o.vz * .12 }, V, .05); }
     if (role.press2[p.side] === p) { const d = hyp(o.x, gz - o.z) || 1, sx = Math.sign(p.x - o.x) || 1; return seek(p, { x: o.x + sx * 1.3 + o.vx * .15, z: o.z + (gz - o.z) / d * .9 + o.vz * .15 }, V, .05); } // 하이 프레스: 둘째 선수가 옆길을 막는다
     const mk = { man: .78, mix: .5, zone: .28 }[PL[p.side].mark], q = near(out(other(p.side)), home(p, false), m => m !== o) || o, h = home(p, false), d = hyp(q.x, gz - q.z) || 1;
     return seek(p, { x: lerp(h.x, q.x - q.x / d * 1.5, mk), z: lerp(h.z, q.z + (gz - q.z) / d * 1.5, mk) }, V * .9, .25);
@@ -450,6 +481,7 @@ FB.createMatch = cfg => {
     if (M.saveQ && !b.shot) M.saveQ = null;
     const play = M.phase === 'play';
     if (play) {
+      if (M.shout && (M.shout.t -= dt) <= 0) { M.shout = null; M.shoutCd = FB.SHOUT_CD; replan(1); } else if (M.shoutCd > 0) M.shoutCd -= dt;
       gauge(dt * 1.7); M.opG = Math.min(100, M.opG + dt * (1.6 + diff * 2.6)); if (M.chrono > 0) M.chrono -= dt;
       if (b.owner) M.poss[b.owner.side === 'us' ? 0 : 1] += dt;
       if (!M.golden && !b.shot && !M.choice && (M.clock -= dt) <= 0) { M.clock = 0; return halfEnd(); }
@@ -462,7 +494,7 @@ FB.createMatch = cfg => {
       const ls = out(s).filter(p => able(p) && !(s === 'us' && direct() && p === M.ctrl && steer));
       if (!b.owner) role.chase[s] = near(ls, b); else if (b.owner.side !== s) {
         const o = b.owner, up = Math.abs(o.z - (s === 'us' ? L : -L)); if (PL[s].line === 'low' && up > 19) continue; // 로우 블록은 우리 진영까지 기다린다
-        role.press[s] = near(ls, { x: o.x, z: o.z - o.dir * -.8 }); if (PL[s].line === 'high' && up > 15) role.press2[s] = near(ls, o, p => p !== role.press[s] && p.slot !== 'JW');
+        if (lost(s) && PL[s].trans === 'drop' && up > 14) continue; const Pq = PL[s].press, two = PL[s].line === 'high' && up > 15 && Pq !== 'soft' || Pq === 'hard' && up < 26 || lost(s) && PL[s].trans === 'hunt'; role.press[s] = near(ls, { x: o.x, z: o.z - o.dir * -.8 }); if (two) role.press2[s] = near(ls, o, p => p !== role.press[s] && p.slot !== 'JW');
       }
     }
     for (const p of M.P) {
@@ -567,7 +599,7 @@ FB.createMatch = cfg => {
       const ls = M.P.filter(p => able(p) && !(lo && p !== lo.p) && b.y < (p.gk ? 2.1 : 1.35) && dist(p, b) < (p.gk ? 1 : ps && ps.aim && p === ps.to ? 1.1 : p === M.ctrl && direct() ? .95 : .78) && !(p === b.last && M.t - b.lastT < .4)).sort((x, y) => dist(x, b) - dist(y, b));
       for (const p of ls) {
         if (ps && ps.aim && p !== ps.to && p.side === ps.from.side && M.t < ps.t + .35) continue; // 겨눈 선수에게 가는 패스는 다른 동료가 건드리지 않는다
-        if (ps) { if (ps.cut) { if (p !== ps.cut && p.side !== ps.from.side) continue; if (p === ps.to && M.t < ps.t - .05) continue; } if (p.side !== ps.from.side) { if (ps.safe) continue; if (p !== ps.cut) { const kk = 'r' + p.id; if (ps[kk]) continue; ps[kk] = 1; if (R() > (sp > 11 ? .42 : .7) * (.7 + diff * .4) * (PL[p.side].mark === 'zone' ? 1.12 : 1) * (1 + adv(p.side) * .2)) continue; } } }
+        if (ps) { if (ps.cut) { if (p !== ps.cut && p.side !== ps.from.side) continue; if (p === ps.to && M.t < ps.t - .05) continue; } if (p.side !== ps.from.side) { if (ps.safe) continue; if (p !== ps.cut) { const kk = 'r' + p.id; if (ps[kk]) continue; ps[kk] = 1; if (R() > (sp > 11 ? .42 : .7) * (.7 + diff * .4) * (PL[p.side].mark === 'zone' ? 1.12 : 1) * (1 + adv(p.side) * .2) * (1 + K[p.side].cut - K[other(p.side)].pass) * (PL[p.side].press === 'soft' ? 1.1 : 1) * (PL[ps.from.side].ace && PL[ps.from.side].ace === ps.to.slot ? 1.1 : 1)) continue; } } }
         give(p); break;
       }
       if (ps && M.t > ps.t + 1.4) b.pass = null; return;
@@ -589,7 +621,7 @@ FB.createMatch = cfg => {
     for (const f of out(other(o.side))) {
       if (!able(f) || f.act || dist(f, o) > .92) continue;
       const me = f === M.ctrl && direct(), noAuto = cfg.mode === 'choice' && !cfg.auto; let r = clamp(.6 + (f.s[3] - o.s[4]) * .014, .1, 1.6) * (f.side === 'op' ? .62 + diff * .45 : me ? (M.input.press ? 1.5 : 1.0) : .6);
-      r *= Math.max(.4, 1 + adv(f.side) * .22) * (PL[f.side].mark === 'man' ? 1.05 : PL[f.side].mark === 'zone' ? .95 : 1) * (PL[f.side].line === 'high' ? .6 : PL[f.side].line === 'low' ? 1.22 : 1) * (PL[o.side].atk === 'poss' ? .8 : 1);
+      r *= Math.max(.4, 1 + adv(f.side) * .22) * (PL[f.side].mark === 'man' ? 1.05 : PL[f.side].mark === 'zone' ? .95 : 1) * (PL[f.side].line === 'high' ? .6 : PL[f.side].line === 'low' ? 1.22 : 1) * (PL[o.side].atk === 'poss' ? .8 : 1) * (1 + K[f.side].steal) * (1 - K[o.side].keep - (o.slot === 'BY' ? K[o.side].pkeep : 0)) * ({ soft: .8, mid: 1, hard: 1.1 }[PL[f.side].press]) * (PL[o.side].tempo === 'slow' ? .95 : 1);
       if (noAuto) r *= f.side === 'us' ? .25 : .45;
       if (R() < r * dt) { steal(f, o); return; }
       if (f.side === 'op' && !noAuto && R() < (.25 + diff * .35) * dt) { tackle(f); return; }
@@ -621,7 +653,7 @@ FB.createMatch = cfg => {
     Object.assign(b, { x: 0, y: .2, z: 0, vx: 0, vy: 0, vz: 0, shot: null, pass: null, dead: false, last: null, curve: 0, owner: null }); give(k); M.sinceChoice = .4; M.chrono = 0; M.choice = null; M.saveQ = null;
     if (side === 'op') M.ctrl = M.find('us', 'BY');
   }
-  M.kickoff = side => { place(side); setPhase('ready'); emit('kickoff', { side }); };
+  M.kickoff = side => { replan(); place(side); setPhase('ready'); emit('kickoff', { side }); };
   M.place = place;
   function goal(side) {
     const s = b.shot, p = s ? s.by : b.last || M.find(side, 'BY'), own = p.side !== side; b.dead = true; b.shot = null; M.saveQ = null; M.choice = null;

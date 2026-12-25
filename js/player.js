@@ -209,12 +209,12 @@ FB.makePlayer = o => {
       for (let i = 0; i < NB; i++) { Q[i].setFromEuler(eu.set(cur[i * 3], cur[i * 3 + 1], cur[i * 3 + 2])); pv.copy(OFF[i]); if (!i) { pv.x += cur[39] * HIP; pv.y += cur[40] * HIP; pv.z += cur[41] * HIP; } mt.compose(pv, Q[i], one); if (PARENT[i] < 0) W[i].copy(mt); else W[i].multiplyMatrices(W[PARENT[i]], mt); }
       // 발이 바닥을 뚫지 않게 (낮은 쪽 발 기준)
       let low = 9; for (const [b, z0] of [[9, .12], [9, -.06], [12, .12], [12, -.06]]) { pv.set(0, -.1, z0).applyMatrix4(W[b]); if (pv.y < low) low = pv.y; } pv.set(0, .1, 0).applyMatrix4(W[2]); const lift = low < 0 ? -low : 0; me.lift = lift;
-      const u = U.uB.value; for (let i = 0; i < 13; i++) { u[i].multiplyMatrices(W[i], i === 2 ? HEADM : INV[i]); me.W[i].copy(W[i]); }
+      const u = U.uB.value; for (let i = 0; i < 13; i++) { u[i].multiplyMatrices(W[i], i === 2 ? (o.kid ? HEADK : HEADM) : INV[i]); me.W[i].copy(W[i]); }
       HELP.forEach(([p, c], i) => { q2.copy(Q[c]); if (QD[c]) q2.multiply(QD[c]); q2.slerp(qI, .5); mt.compose(OFF[c], q2, one); u[13 + i].multiplyMatrices(W[p], mt).multiply(QD[c] ? INV_T[c] : INV[13 + i]); });
       root.position.set(x, y + lift * (o.scale || 1), z); root.rotation.y = h + cur[42];
     },
     lod(d) { if (Glo) { const q = d > 10.5 ? Glo : G; if (mesh.geometry !== q) mesh.geometry = ol.geometry = q; } }, // 멀리 있는 선수는 가벼운 모델로
-    at(b, v, off) { v.set(...(off || [0, 0, 0])); if (b === 2) v.multiplyScalar(HEAD); return v.applyMatrix4(me.W[b]).applyMatrix4(root.matrixWorld); },
+    at(b, v, off) { v.set(...(off || [0, 0, 0])); if (b === 2) v.multiplyScalar(o.kid ? HEAD * 1.2 : HEAD); return v.applyMatrix4(me.W[b]).applyMatrix4(root.matrixWorld); },
     hands(v) { me.at(4, v, [0, -.3, .02]); return v.add(me.at(6, hv, [0, -.3, .02])).multiplyScalar(.5); }, // 두 손바닥의 한가운데 = 잡은 볼의 중심
     // 표정: {2: 화남, 3: 웃음, 10: 눈 감기, 23: 입 벌림} (0~1). own: true 로 만든 선수만
     face(e) { if (!o.own) return; const P = geo.attributes.position.array, P0 = G.attributes.position.array; for (const m of geo.morph) for (let i = 0; i < m.n * 3; i++) { let v = P0[m.v * 3 + i]; for (const k in e) v += m.t[k][i] / 160000 * e[k]; P[m.v * 3 + i] = v; } geo.attributes.position.needsUpdate = true; },
@@ -222,7 +222,7 @@ FB.makePlayer = o => {
   };
   return me;
 };
-const hv = new T.Vector3(), HEAD = 1.13, HEADM = new T.Matrix4().makeScale(HEAD, HEAD, HEAD).multiply(INV[2]); // 만화 비율: 머리를 조금 크게
+const hv = new T.Vector3(), HEAD = 1.13, HEADM = new T.Matrix4().makeScale(HEAD, HEAD, HEAD).multiply(INV[2]), HEADK = new T.Matrix4().makeScale(HEAD * 1.2, HEAD * 1.2, HEAD * 1.2).multiply(INV[2]); // 만화 비율: 머리를 조금 크게. 어린 시절은 더 크게
 const INV_T = { 3: inv(REST[3]), 5: inv(REST[5]) };
 FB.LOOK = { BY: { dye: '#d8323c', eye: '#8a4a2a', num: 9 }, HY: { dye: '#2c303c', eye: '#5a6472', num: 11, goggles: true, shoe: '#2a2d3a' }, KIRA: { dye: '#e4e8f2', eye: '#5a7fae', num: 10, shoe: '#23305c' }, JW: { dye: '#262b3a', eye: '#4a6f9a', num: 8, shoe: '#eef1f7' }, JAY: { dye: '#20222c', eye: '#5a7088', num: 1, shoe: '#eef1f7', tan: '#f6dfc4' } };
 
