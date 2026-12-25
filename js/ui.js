@@ -88,7 +88,7 @@ U.squad = (k = FB.lobby.slot || FB.save.captain, way = 0) => { // 일러스트�
   <div class="lower">${FB.statNames(k).map((n, i) => { const v = FB.statOf(k, i), mx = FB.save.lv[k][i] >= FB.MAXLV, c = FB.trainCost(k, i); return `<div class="stat"><span data-a="stat:${k}.${i}">${n}</span><i><u style="width:${clamp((v - 40) / 75 * 100, 4, 100)}%"></u></i><b>${v}</b><button class="up" data-a="train:${k}.${i}" ${mx ? 'disabled' : ''} aria-label="${n} 훈련">${mx ? '최고' : I.coin + c}</button></div>`; }).join('')}
   ${k === 'JAY' ? '' : `<div class="go" style="margin-top:8px"><button class="btn b s" data-a="equip:${k}">개인기 · ${FB.TRICKS[FB.save.equip[k]].name}</button></div>`}</div></section>${tabs('squad')}`);
 };
-U.heroUp = t => { const h = $('.illo', ui); if (!h) return; h.classList.remove('mv', 'hop'); void h.offsetWidth; h.classList.add('hop'); if (t) put('word g', esc(t), 950, `left:50%;top:${FB.view.h * .42}px`); };
+U.heroUp = t => { const h = $('.illo', ui); if (!h) return; h.classList.remove('mv', 'hop'); void h.offsetWidth; h.classList.add('hop'); if (t) put('stup', `<b>${esc(t)}</b>`, 1000, `top:${FB.view.h * .4}px`); };
 // 선수 애니메이션 화면: open(일러스트 표지) → cut(기술 자막) → cine → end(마무리)
 U.reel = (e, k, t) => {
   const s = FB.SQUAD[k], nm = esc(FB.nameOf(k)), x = `<button class="ic x" style="top:calc(var(--st) + 14px)" data-a="reelx" aria-label="닫기">${I.x}</button>`;
