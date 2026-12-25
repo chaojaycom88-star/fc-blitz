@@ -1,5 +1,5 @@
 // 오프라인 실행용: 한 번 연 파일을 저장해 두고, 인터넷이 되면 항상 새 파일로 갱신한다
-const CACHE = 'fc-blitz-v6';
+const CACHE = 'fc-blitz-v7';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fc-blitz') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

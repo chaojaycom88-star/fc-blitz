@@ -100,21 +100,22 @@ FB.createView = canvas => {
     const s3 = Math.hypot(b.vx, b.vy || 0, b.vz), on = !b.owner && s3 > 7; th.unshift([b.x, b.y, b.z, on ? clamp((s3 - 6) / 14, .15, 1) : 0]); if (th.length > TN) th.pop(); v2.copy(cam.position);
     for (let i = 0; i < TN; i++) { const h = th[i] || th[th.length - 1], n = th[Math.min(i + 1, th.length - 1)]; v1.set(h[0] - n[0], h[1] - n[1], h[2] - n[2]); v3.set(v2.x - h[0], v2.y - h[1], v2.z - h[2]); v1.cross(v3).normalize().multiplyScalar(.17 * (1 - i / TN)); tp.set([h[0] + v1.x, h[1] + v1.y, h[2] + v1.z, h[0] - v1.x, h[1] - v1.y, h[2] - v1.z], i * 6); ta[i * 2] = ta[i * 2 + 1] = h[3] * (1 - i / TN) * .8; } tg.attributes.position.needsUpdate = tg.attributes.a.needsUpdate = true;
   }
-  const FXC = { meteor: ['#ff5a1f', '#ffb52e', '#fff0a0'], phantom: ['#ffe14a', '#fff7c0', '#8ad8ff'], chrono: ['#59d0ff', '#c0f0ff'], arctic: ['#aef0ff', '#ffffff', '#59b8ff'], eagle: ['#b98aff', '#ffd54a'], blaze: ['#ff3d7a', '#ff9a2a', '#fff0a8'], bolt: ['#ffe23a', '#8ac4ff', '#ffffff'], route: ['#7dffce', '#59c8ff', '#ffffff'], cannon: ['#8fe6ff', '#ffffff', '#5b8cff'], wing: ['#ffd75a', '#c08aff', '#ffffff'], thunder: ['#ffe14a', '#ff5a1f', '#ffffff'], time: ['#7de3ff', '#7a7dff', '#ffffff'], zero: ['#b9f4ff', '#ffffff', '#7f95ff'] };
-  V.FXC = FXC;
+  const FXC = { meteor: ['#ff5a1f', '#ffb52e', '#fff0a0'], phantom: ['#ffe14a', '#fff7c0', '#8ad8ff'], chrono: ['#59d0ff', '#c0f0ff'], arctic: ['#aef0ff', '#ffffff', '#59b8ff'], eagle: ['#b98aff', '#ffd54a'], blaze: ['#ff3d7a', '#ff9a2a', '#fff0a8'], bolt: ['#ffe23a', '#8ac4ff', '#ffffff'], route: ['#7dffce', '#59c8ff', '#ffffff'], cannon: ['#8fe6ff', '#ffffff', '#5b8cff'], wing: ['#ffd75a', '#c08aff', '#ffffff'], bull: ['#ffa63a', '#c9a07a', '#fff0cf'], iron: ['#ff8a2a', '#e6eefb', '#8d9db4'], phoenix: ['#ff5a1f', '#ffb21f', '#fff6bf'], cyclone: ['#ff9fc0', '#ffffff', '#d81e5b'], hana: ['#f07fa8', '#ffd3e2', '#ffffff'], pyre: ['#ff5a1f', '#ffb52a', '#ff9fc0'], thunder: ['#ffe14a', '#ff5a1f', '#ffffff'], time: ['#7de3ff', '#7a7dff', '#ffffff'], zero: ['#b9f4ff', '#ffffff', '#7f95ff'] };
+  V.FXC = FXC; V.rv = FB.rvPitch(V);
   function fx(dt) {
     const M = V.M, b = M.ball; rings.forEach(m => { if (m.life > 0) { m.life -= dt; const u = 1 - m.life / m.L; m.scale.setScalar(m.size * (.2 + .8 * Math.sqrt(u))); m.material.opacity = 1 - u; m.visible = m.life > 0; } });
-    V.tickGhosts(dt);
+    V.tickGhosts(dt); V.rv.tick(dt, M);
     paths.forEach(m => { if (m.visible) { const u = m.material.uniforms; u.t.value += V.real; u.a.value += (m.want - u.a.value) * Math.min(1, V.real * 9); } });
     for (const p of M.P) {
-      const pl = p.v; p.gt = (p.gt || 0) - dt; const c = p.phantom > 0 ? '#ffe14a' : p.trick ? (p.side === 'us' ? FB.SQUAD[p.slot].aura : '#ff6a6a') : p.burst > 0 && p.spd > 5 ? '#ffffff' : null;
-      if (c && p.gt <= 0 && !M.choice) { p.gt = p.phantom > 0 ? .045 : .06; V.ghost(pl, c, p.phantom > 0 ? .4 : .26, p.trick || p.phantom > 0 ? .75 : .28); }
-      if (p.phantom > 0) for (let i = 0; i < 2; i++) ps.add(p.x + (R() - .5) * .7, R() * 1.7, p.z + (R() - .5) * .7, (R() - .5) * 3, R() * 2, (R() - .5) * 3, FXC.phantom[R() * 3 | 0], .09, .3);
+      const pl = p.v; p.gt = (p.gt || 0) - dt; const fk = p.fxk || 'phantom', c = p.phantom > 0 || p.hana ? FXC[fk][0] : p.bull ? '#ffa63a' : p.trick ? (p.side === 'us' ? FB.SQUAD[p.slot].aura : '#ff6a6a') : p.burst > 0 && p.spd > 5 ? '#ffffff' : null;
+      if (c && p.gt <= 0 && !M.choice) { const z = p.phantom > 0 || p.hana || p.bull; p.gt = z ? .045 : .06; V.ghost(pl, c, z ? .4 : .26, p.trick || z ? .75 : .28); }
+      if (p.phantom > 0) for (let i = 0; i < 2; i++) ps.add(p.x + (R() - .5) * .7, R() * 1.7, p.z + (R() - .5) * .7, (R() - .5) * 3, R() * 2, (R() - .5) * 3, FXC[fk][R() * 3 | 0], p.fxk ? .2 : .09, .3);
       pl.U.uIce.value += ((p.frozen > 0 ? 1 : 0) - pl.U.uIce.value) * Math.min(1, dt * 10); const gl = p.phantom > 0 ? .5 : p.ultRun ? .6 : p.boost > 2.5 ? .22 : 0; col.set(p.side === 'us' ? FB.SQUAD[p.slot].aura : '#ff5a5a').multiplyScalar(gl); pl.glow.lerp(col, Math.min(1, dt * 8));
       if (p.act === 'slide' && p.at < .45) ps.add(p.x, .1, p.z, (R() - .5) * 2, 1 + R(), (R() - .5) * 2, '#dfe8f0', .16, .4, 3);
       if (p.sprint && p.spd > 5 && R() < .4) ps.add(p.x, .05, p.z, (R() - .5), .6, (R() - .5), '#ffffff', .1, .3, 1);
     }
     if (b.shot && b.shot.super) { const c = FXC[b.shot.kind || 'meteor']; for (let i = 0; i < 9; i++) ps.add(b.x + (R() - .5) * .3, b.y + (R() - .5) * .3, b.z + (R() - .5) * .3, (R() - .5) * 3 - b.vx * .1, (R() - .5) * 3 + 1, (R() - .5) * 3 - b.vz * .1, c[R() * c.length | 0], .34 + R() * .3, .35 + R() * .3, -1); }
+    else if (b.shot && b.shot.op && /cyclone|pyre/.test(b.shot.kind)) { const c = FXC[b.shot.kind]; for (let i = 0; i < 6; i++) ps.add(b.x + (R() - .5) * .4, b.y + (R() - .5) * .4, b.z + (R() - .5) * .4, (R() - .5) * 3, (R() - .5) * 3 + .6, (R() - .5) * 3, c[R() * 3 | 0], .22, .4, -1); }
     else if (b.shot && (b.shot.perfect || b.shot.op)) for (let i = 0; i < 2; i++) ps.add(b.x, b.y, b.z, (R() - .5) * 2, (R() - .5) * 2, (R() - .5) * 2, b.shot.op ? '#ff5a5a' : V.ballTrail, .16, .3);
     if (M.chrono > 0 && R() < .5) ps.add((R() - .5) * 20, R() * 4, b.z + (R() - .5) * 20, 0, .3, 0, '#59d0ff', .1, .8);
   }
