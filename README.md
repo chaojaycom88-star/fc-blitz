@@ -22,6 +22,6 @@
 
 ## 출처
 
-- 캐릭터 몸 모델 원본: VRoid Studio 샘플 "Sakurada Fumiriya", "HairSample_Male" (CC0)
+- 캐릭터 몸 모델 원본: VRoid Studio 샘플 "Sakurada Fumiriya", "HairSample_Male", "Sendagaya Shino" (CC0, 머리 모양 포함)
 - 동작: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - three.js (MIT), Paperlogy (SIL OFL 1.1)
